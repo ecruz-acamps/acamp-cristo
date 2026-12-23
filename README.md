@@ -139,3 +139,8 @@ Use um banco descartável já migrado e rode `npm test` com `DATABASE_ADMIN_URL`
 Em Edições → Quadrante → **Inscrição de servos**, informe as datas e deixe como "Aberta". O endereço mostrado é o formulário público.
 Na triagem, escolha o cadastro existente (ou pessoa nova) e o setor: a pessoa entra no quadrante, respeitando geladeira e demais regras.
 As perguntas são editadas em Configurações. Neocampista de edição ainda não encerrada não consegue se inscrever.
+
+## Relatórios
+
+No menu **Relatórios**: por edição (camisetas, inclusive por tribo, financeiro e cidades, com impressão) e, no geral,
+totais por edição e histórico de quem foi coordenador, auxiliar ou apoio (edições encerradas).
