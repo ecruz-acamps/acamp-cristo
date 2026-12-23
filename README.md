@@ -44,8 +44,8 @@ docker compose run --rm \
 docker compose exec -T db dropdb -U postgres antigo && rm /tmp/antigo.dump
 ```
 
-Vêm: fichas, data e ordem da fila, status, modalidades, termos e histórico.
-**Não** vêm: contas de participantes e da equipe, núcleos, edições, tribos, preferências, fotos e certidões.
+Vêm: núcleos e suas áreas, fichas, data e ordem da fila, status, modalidades, termos e histórico.
+**Não** vêm: contas de participantes e da equipe, edições, tribos, preferências, fotos e certidões.
 Na virada: pare o formulário antigo, importe e só então divulgue o novo.
 
 ## Regras de isolamento
@@ -57,8 +57,7 @@ Na virada: pare o formulário antigo, importe e só então divulgue o novo.
 
 ## Ainda falta
 
-Nas pré-fichas: conta do participante, casais e preferência de cônjuge, núcleos,
-edições e tribos, fotos, certidão, avisos (WhatsApp/push), impressão e edição de modalidades e termos.
+Nas pré-fichas: conta do participante, casais e preferência de cônjuge, edições e tribos, fotos, certidão, avisos (WhatsApp/push), impressão e edição de modalidades e termos.
 
 Na fundação: Troca e recuperação de senha, remoção de perfis e usuários, edição de perfis, backup.
 

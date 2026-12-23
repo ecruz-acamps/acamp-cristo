@@ -2,6 +2,6 @@
   "Administrador": ["*"],
   "Secretaria": ["prefichas.ver", "prefichas.editar", "nucleos.ver", "nucleos.editar", "quadrante.ver"],
   "Coordenador de setor": ["quadrante.ver"],
-  "Responsável de núcleo": ["nucleos.ver"],
+  "Responsável de núcleo": ["nucleos.ver", "prefichas.nucleo"],
   "Associado": ["estatuto.ver"]
 }

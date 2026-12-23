@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { exigirAcesso } from "@/lib/auth";
 import { noContexto } from "@/lib/db";
 import { CAMPOS, STATUS } from "@/lib/prefichas.mjs";
-import { pode } from "@/lib/permissoes.mjs";
+import { podeAgirNaFila } from "@/lib/permissoes.mjs";
 import { acao } from "./acoes";
 
 export default async function Ficha({ params, searchParams }: {
@@ -11,11 +11,11 @@ export default async function Ficha({ params, searchParams }: {
 }) {
   const { slug, id } = await params;
   const { erro } = await searchParams;
-  const { contaId, acampamento, permissoes } = await exigirAcesso(slug, "prefichas.ver");
+  const { contaId, acampamento, permissoes } = await exigirAcesso(slug, ["prefichas.ver", "prefichas.nucleo"]);
   if (!/^\d{1,18}$/.test(id)) notFound();
   const { f, historico } = await noContexto(contaId, acampamento.id, async (tx) => ({
     f: (await tx`select f.*, f.data_nascimento::text as nascimento,
-      (select posicao from app.fila x where x.id = f.id) as posicao from app.pre_ficha f where id = ${id}`)[0],
+      (select posicao from app.posicoes() x where x.id = f.id) as posicao from app.pre_ficha f where id = ${id}`)[0],
     historico: await tx`select id, em, tipo, texto, autor from app.pre_ficha_historico where pre_ficha_id = ${id} order by em desc`,
   }));
   if (!f) notFound();
@@ -25,7 +25,7 @@ export default async function Ficha({ params, searchParams }: {
     <p><Link href={`/${slug}/prefichas`}>← Fila</Link></p>
     <h1>{f.nome_completo}</h1>
     <p>{STATUS[f.status]}{f.posicao ? ` · posição ${f.posicao}` : ""}</p>
-    {pode(permissoes, "prefichas.editar") && (
+    {podeAgirNaFila(permissoes) && (
       <form className="col" action={acao.bind(null, slug, id)}>
         <select name="acao"><option value="observacao">Anotar observação</option><option value="status">Mudar status</option>
           <option value="recusa">Registrar recusa do chamado</option><option value="fim_da_fila">Mover para o fim da fila</option></select>

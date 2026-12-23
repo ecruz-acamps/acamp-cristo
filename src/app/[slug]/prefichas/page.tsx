@@ -8,13 +8,13 @@ export default async function Fila({ params, searchParams }: {
 }) {
   const { slug } = await params;
   const { status } = await searchParams;
-  const { contaId, acampamento } = await exigirAcesso(slug, "prefichas.ver");
+  const { contaId, acampamento } = await exigirAcesso(slug, ["prefichas.ver", "prefichas.nucleo"]);
   const outro = status && status in STATUS && status !== "aguardando" && status !== "em_contato" ? status : null;
   const linhas = await noContexto(contaId, acampamento.id, (tx) => outro
     ? tx`select null as posicao, f.id, f.nome_completo, f.telefone, f.cidade, f.status, m.rotulo from app.pre_ficha f
          join app.modalidade m on m.valor = f.modalidade where f.status = ${outro} order by m.ordem, f.entrada_fila_em`
-    : tx`select f.posicao, f.id, f.nome_completo, f.telefone, f.cidade, f.status, m.rotulo from app.fila f
-         join app.modalidade m on m.valor = f.modalidade order by m.ordem, f.posicao`);
+    : tx`select p.posicao, f.id, f.nome_completo, f.telefone, f.cidade, f.status, m.rotulo from app.pre_ficha f
+         join app.posicoes() p on p.id = f.id join app.modalidade m on m.valor = f.modalidade order by m.ordem, p.posicao`);
   return (<>
     <p><Link href={`/${slug}`}>← {acampamento.nome}</Link></p>
     <h1>Pré-fichas</h1>

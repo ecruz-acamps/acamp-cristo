@@ -9,7 +9,7 @@ export default async function Painel({ params }: { params: Promise<{ slug: strin
     <p><Link href="/">← Acampamentos</Link></p>
     <h1>{acampamento.nome}</h1>
     <ul>
-      {MODULOS.filter((m) => pode(permissoes, `${m.chave}.ver`)).map((m) => <li key={m.chave}>{m.chave === "prefichas" ? <Link href={`/${slug}/prefichas`}>{m.nome}</Link> : <>{m.nome} <small>(em construção)</small></>}</li>)}
+      {MODULOS.filter((m) => pode(permissoes, `${m.chave}.ver`) || (m.chave === "prefichas" && pode(permissoes, "prefichas.nucleo"))).map((m) => <li key={m.chave}>{m.chave === "prefichas" ? <Link href={`/${slug}/prefichas`}>{m.nome}</Link> : m.chave === "nucleos" && pode(permissoes, "nucleos.editar") ? <Link href={`/${slug}/nucleos`}>{m.nome}</Link> : <>{m.nome} <small>(em construção)</small></>}</li>)}
       {pode(permissoes, "usuarios.gerenciar") && <li><Link href={`/${slug}/usuarios`}>Usuários e perfis</Link></li>}
     </ul>
   </>);

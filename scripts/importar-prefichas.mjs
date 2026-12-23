@@ -13,7 +13,7 @@ if (!slug || !ORIGEM_DATABASE_URL || !DATABASE_ADMIN_URL || (opcao && opcao !== 
 const origem = postgres(ORIGEM_DATABASE_URL, { max: 1 });
 const destino = postgres(DATABASE_ADMIN_URL, { max: 1 });
 const SIMULACAO = Symbol("simulacao");
-const resumo = { fichas: 0, jaImportadas: 0, historico: 0 };
+const resumo = { fichas: 0, jaImportadas: 0, historico: 0, nucleos: 0 };
 // colunas que viram campos próprios, ou que não devem ser copiadas
 const FORA = new Set(["id","created_at","entrada_fila_em","status","modalidade","nome_completo","data_nascimento","telefone","email",
   "cidade","uf","recusas_seguidas","termos_aceitos","ip_origem","participante_id","atualizado_em","atualizado_por","cidade_chave","bairro_chave"]);
@@ -36,6 +36,17 @@ try {
       await para`update app.acampamento set termos = ${para.json(marca.dados.termos.map((t) => t.replaceAll("**", "")))} where id = ${camp.id}`;
     if (Number.isInteger(marca?.dados?.recusasParaFimDaFila))
       await para`update app.acampamento set recusas_para_fim = ${marca.dados.recusasParaFimDaFila} where id = ${camp.id}`;
+
+    // núcleos e suas áreas (os responsáveis são vinculados depois, pela tela)
+    const areas = await de`select a.uf, a.cidade, a.bairro, n.nome from nucleos n left join nucleo_areas a on a.nucleo_id = n.id order by n.id`;
+    for (const nome of new Set(areas.map((a) => a.nome))) {
+      const [n] = await para`insert into app.nucleo (acampamento_id, nome) values (${camp.id}, ${nome})
+        on conflict (acampamento_id, nome) do nothing returning id`;
+      if (!n) continue;
+      for (const a of areas.filter((x) => x.nome === nome && x.uf))
+        await para`insert into app.nucleo_area (acampamento_id, nucleo_id, uf, cidade, bairro) values (${camp.id}, ${n.id}, ${a.uf}, ${a.cidade}, ${a.bairro})`;
+      resumo.nucleos++;
+    }
 
     // datas como texto: preserva os microssegundos, que desempatam a fila
     const fichas = await de`select to_jsonb(p) as tudo, p.created_at::text as criado, p.entrada_fila_em::text as entrada,

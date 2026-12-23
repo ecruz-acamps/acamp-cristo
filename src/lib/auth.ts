@@ -46,7 +46,7 @@ export async function meusAcampamentos(contaId: string) {
 }
 
 /** Confere sessão, vínculo com o acampamento e (opcional) permissão. Usar em TODA página e ação. */
-export async function exigirAcesso(slug: string, permissao?: string) {
+export async function exigirAcesso(slug: string, permissao?: string | string[]) {
   const contaId = await exigirConta();
   const acampamento = (await meusAcampamentos(contaId)).find((a) => a.slug === slug);
   if (!acampamento) notFound();
@@ -56,6 +56,6 @@ export async function exigirAcesso(slug: string, permissao?: string) {
     join app.perfil pf on pf.id = pp.perfil_id
     where pe.conta_id = ${contaId}`);
   const permissoes = linhas.map((l) => l.p as string);
-  if (permissao && !pode(permissoes, permissao)) notFound();
+  if (permissao && ![permissao].flat().some((x) => pode(permissoes, x))) notFound();
   return { contaId, acampamento, permissoes };
 }
