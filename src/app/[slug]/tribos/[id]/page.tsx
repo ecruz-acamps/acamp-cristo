@@ -49,7 +49,7 @@ export default async function Tribos({ params, searchParams }: {
       </select>
       <button className="btn-link cursor-pointer text-xs">OK</button></form>);
   return (<div data-tela>
-    <div className="mb-6"><h1 className="page-title">Divisão de Tribos</h1><p className="page-sub">{d.e.numero}º {d.e.rotulo}{d.e.encerrada_em && " (encerrada)"}</p></div>
+    <div className="mb-6"><div className="float-right"><a href={`/${slug}/tribos/${id}/exportar`} className="qd-btn qd-btn-ghost text-sm">Exportar tribos (Excel)</a></div><h1 className="page-title">Divisão de Tribos</h1><p className="page-sub">{d.e.numero}º {d.e.rotulo}{d.e.encerrada_em && " (encerrada)"}</p></div>
     {(erro || sobrou || furadas.length > 0) && (
       <div role="alert" className="mb-6 space-y-1 rounded-lg border border-signal/40 bg-signal/10 p-4 text-sm text-ink">
         {erro && <p>Não foi possível aplicar. Confira se as travas permitem essa tribo.</p>}

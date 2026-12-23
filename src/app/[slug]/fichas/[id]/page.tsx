@@ -4,6 +4,7 @@ import { exigirAcesso } from "@/lib/auth";
 import { noContexto } from "@/lib/db";
 import { pode } from "@/lib/permissoes.mjs";
 import { acao, salvar } from "../acoes";
+import { acao as tribos } from "../../tribos/acoes";
 import { Formulario } from "../formulario";
 
 const reais = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -20,6 +21,9 @@ export default async function Fichas({ params, searchParams }: {
     const [e] = await tx`select e.numero, e.encerrada_em, e.valor_campista, m.rotulo from app.edicao e join app.modalidade m on m.valor = e.modalidade where e.id = ${id}`;
     if (!e) return null;
     return { e,
+      separacoes: await tx`select id, ficha_a::text as a, ficha_b::text as b, servo_id::text from app.separacao where edicao_id = ${id}`,
+      lideres: await tx`select s.id::text, p.nome from app.servo s join app.setor x on x.id = s.setor_id join app.pessoa p on p.id = s.pessoa_id
+        where s.edicao_id = ${id} and s.status = 'ATIVO' and x.nome = 'LÍDERES' order by p.nome`,
       nucleos: await tx`select id, nome from app.nucleo order by nome`,
       fichas: await tx`select f.id::text, f.nome_completo as nome, f.telefone, f.dados->>'cpf' as cpf, p.numero, n.nome as nucleo, t.nome as tribo,
           p.camiseta, p.observacao, p.pagamento_forma as forma, p.pago from app.participacao p join app.pre_ficha f on f.id = p.pre_ficha_id
@@ -49,8 +53,8 @@ export default async function Fichas({ params, searchParams }: {
         </span>
       </div>
 
-      {ok && <p role="status" className="mb-4 rounded-lg border border-green-600/40 bg-green-600/10 px-4 py-2 text-sm text-green-800">✓ Ficha salva.</p>}
-      {erro && <p role="alert" className="card p-3 mb-4 text-sm text-[var(--signal)]">Não foi possível aplicar. A desistência exige o motivo.</p>}
+      {ok && <p role="status" className="mb-4 rounded-lg border border-green-600/40 bg-green-600/10 px-4 py-2 text-sm text-green-800">✓ Salvo.</p>}
+      {erro && <p role="alert" className="card p-3 mb-4 text-sm text-[var(--signal)]">{erro === "trava" ? "Não foi possível criar o alerta. Ele pode já existir." : "Não foi possível aplicar. A desistência exige o motivo."}</p>}
 
       <form className="flex flex-wrap items-center gap-3 mb-4" role="search">
         <input name="q" type="search" defaultValue={q} placeholder="Buscar por nome, nº da ficha, CPF, telefone, núcleo ou tribo"
@@ -116,6 +120,25 @@ export default async function Fichas({ params, searchParams }: {
           <Formulario nova salvar={salvar.bind(null, slug, id, null)} valores={{ uf: "SC" }} nucleos={d.nucleos as never} base={base} />
         </div>
       )}
+
+      <div className="card p-4 mb-8" id="alertas">
+        <h2 className="font-bold mb-3">Alertas de parentesco/amizade ({d.separacoes.length})</h2>
+        {editar && (
+          <form action={tribos.bind(null, slug, id)} className="flex flex-wrap items-end gap-3 text-sm mb-3">
+            <input type="hidden" name="acao" value="separar" /><input type="hidden" name="volta" value="fichas" />
+            <label className="flex-1 min-w-[16rem]">Ficha<select name="ficha" required className="input mt-1 w-full"><option value="">Selecione</option>
+              {d.fichas.map((f) => <option key={f.id} value={f.id}>{f.numero ?? "—"} — {f.nome}</option>)}</select></label>
+            <label className="flex-1 min-w-[16rem]">Não pode ficar na mesma tribo que<select name="alvo" required className="input mt-1 w-full"><option value="">Selecione</option>
+              <optgroup label="Fichas (neocampistas)">{d.fichas.map((f) => <option key={f.id} value={`ficha:${f.id}`}>{f.numero ?? "—"} — {f.nome}</option>)}</optgroup>
+              <optgroup label="Líderes">{d.lideres.map((l) => <option key={l.id} value={`lider:${l.id}`}>Líder: {l.nome}</option>)}</optgroup></select></label>
+            <button className="btn-primary px-4 py-2 text-sm">Adicionar</button>
+          </form>)}
+        <ul className="space-y-1 text-sm">{d.separacoes.map((s) => {
+          const nome = (x: string) => d.fichas.find((f) => f.id === x)?.nome ?? "?";
+          return (<li key={s.id} className="flex flex-wrap items-center gap-2">{nome(s.a)} e {s.b ? nome(s.b) : `o(a) líder ${d.lideres.find((l) => l.id === s.servo_id)?.nome ?? "(sem acesso ao quadrante)"}`}
+            {editar && <form action={tribos.bind(null, slug, id)}><input type="hidden" name="acao" value="desfazer" /><input type="hidden" name="volta" value="fichas" /><input type="hidden" name="id" value={s.id} /><button className="btn-danger-link text-xs">Remover</button></form>}</li>);
+        })}</ul>
+      </div>
 
       <div className="card overflow-hidden" id="desistencias">
         <div className="qd-card-head">Desistências ({d.desistencias.length})</div>

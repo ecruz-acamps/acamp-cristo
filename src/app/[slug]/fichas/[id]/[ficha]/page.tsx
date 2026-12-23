@@ -7,8 +7,11 @@ import { pode } from "@/lib/permissoes.mjs";
 import { acao, salvar } from "../../acoes";
 import { Formulario } from "../../formulario";
 
-export default async function Ficha({ params }: { params: Promise<{ slug: string; id: string; ficha: string }> }) {
+export default async function Ficha({ params, searchParams }: {
+  params: Promise<{ slug: string; id: string; ficha: string }>; searchParams: Promise<{ anexo?: string }>;
+}) {
   const { slug, id, ficha } = await params;
+  const { anexo } = await searchParams;
   const { contaId, acampamento, permissoes } = await exigirAcesso(slug, "prefichas.ver");
   if (!/^[0-9a-f-]{36}$/.test(id) || !/^\d{1,18}$/.test(ficha)) notFound();
   const d = await noContexto(contaId, acampamento.id, async (tx) => {
@@ -16,7 +19,8 @@ export default async function Ficha({ params }: { params: Promise<{ slug: string
         p.pre_ficha_id as na_edicao, p.numero, p.nucleo_id, p.altura, p.peso, p.camiseta, p.pagamento_forma, p.pago, p.observacao
       from app.pre_ficha f join app.edicao e on e.id = ${id} and e.modalidade = f.modalidade
       left join app.participacao p on p.edicao_id = e.id and p.pre_ficha_id = f.id where f.id = ${ficha}`;
-    return f ? { f, nucleos: await tx`select id, nome from app.nucleo order by nome` } : null;
+    return f ? { f, nucleos: await tx`select id, nome from app.nucleo order by nome`,
+      anexos: await tx`select id, nome, to_char(em at time zone 'America/Sao_Paulo', 'DD/MM/YYYY') as quando from app.ficha_anexo where edicao_id = ${id} and pre_ficha_id = ${ficha} order by em` } : null;
   });
   if (!d) notFound();
   const { f } = d;
@@ -33,6 +37,16 @@ export default async function Ficha({ params }: { params: Promise<{ slug: string
       <Titulo texto={f.nome_completo} />
       {!f.na_edicao && <Aviso>Está na fila e ainda não nesta edição. Ao salvar, a pessoa é incluída.</Aviso>}
       <div className="card p-4 mb-4"><Formulario salvar={salvar.bind(null, slug, id, ficha)} valores={valores} nucleos={d.nucleos as never} base={`/${slug}/fichas/${id}`} desabilitado={!editar} /></div>
+      {f.na_edicao && pode(permissoes, "prefichas.editar") && (
+        <div className="card p-4 mb-4 space-y-3 text-sm">
+          <h2 className="font-semibold text-[var(--ink)]">Ficha preenchida (foto ou PDF)</h2>
+          {anexo && <Aviso erro={anexo !== "ok"}>{anexo === "ok" ? "Salvo." : anexo === "grande" ? "Arquivo acima de 8 MB." : anexo === "tipo" ? "Envie um PDF, JPG ou PNG." : "Não foi possível salvar."}</Aviso>}
+          <ul className="space-y-1">{d.anexos.map((a) => (<li key={a.id} className="flex flex-wrap items-center gap-3">
+            <a href={`/${slug}/fichas/${id}/${ficha}/anexo?a=${a.id}`} className="btn-link">{a.nome}</a><span className="text-xs text-[var(--ink-soft)]/60">{a.quando}</span>
+            {editar && <form method="post" encType="multipart/form-data" action={`/${slug}/fichas/${id}/${ficha}/anexo`}><input type="hidden" name="remover" value={a.id} /><button className="btn-danger-link text-xs">Remover</button></form>}</li>))}</ul>
+          {editar && (<form method="post" encType="multipart/form-data" action={`/${slug}/fichas/${id}/${ficha}/anexo`} className="flex flex-wrap items-center gap-2">
+            <input type="file" name="arquivo" required accept="application/pdf,image/jpeg,image/png" className="text-sm" /><button className="qd-btn qd-btn-ghost text-sm">Enviar</button></form>)}
+        </div>)}
       {editar && f.na_edicao && (
         <form className="card p-4 space-y-3" action={acao.bind(null, slug, id)}><h2 className="font-semibold text-[var(--ink)]">Desistiu</h2>
           <input type="hidden" name="acao" value="desistir" /><input type="hidden" name="ficha" value={ficha} />

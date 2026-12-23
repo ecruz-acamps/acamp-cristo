@@ -53,5 +53,6 @@ export async function acao(slug: string, edicaoId: string, dados: FormData) {
       return n > 0 || tipo === "sortear";
     });
   } catch { ok = false; }
+  if (t("volta") === "fichas") redirect(`/${slug}/fichas/${edicaoId}?${ok ? "ok=1" : "erro=trava"}#alertas`);
   redirect(`/${slug}/tribos/${edicaoId}${!ok ? "?erro=1" : sobrou ? `?sobrou=${sobrou}` : ""}`);
 }

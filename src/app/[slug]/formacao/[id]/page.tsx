@@ -37,7 +37,7 @@ export default async function Formacao({ params, searchParams }: {
   const vazio: [string, string] = ["", "—"];
   return (<div data-tela className="mx-auto w-full max-w-6xl">
     <div className="mb-6">
-      <h1 className="page-title">Formação</h1>
+      <a href={`/${slug}/formacao/${id}/exportar`} className="qd-btn qd-btn-ghost float-right text-sm">Exportar faltas (Excel)</a><h1 className="page-title">Formação</h1>
       <p className="page-sub">{d.e.numero}º {d.e.rotulo}{d.e.encerrada_em && " (encerrada)"}</p>
     </div>
     <div className="qd-surface mb-6 p-3 sm:p-4">

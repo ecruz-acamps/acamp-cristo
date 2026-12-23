@@ -71,6 +71,7 @@ export default async function Quadrante({ params, searchParams }: {
         <p className="mt-1 text-sm text-[#697089]">Organize os servos da missão por setor · {d.e.numero}º {d.e.rotulo}{!aberta && " (encerrada)"}</p>
       </div>
       <div className="flex flex-wrap gap-2">
+        {(podeEditar || pode(permissoes, "quadrante.ver")) && <a href={`/${slug}/servos/${id}/exportar`} className="qd-btn qd-btn-ghost px-4 py-2.5"><Icon name="download" className="h-4 w-4" />Excel</a>}
         {editar && !d.ref && d.edicoes.length > 0 && <Link href={`/${slug}/servos/${id}?ref=${d.edicoes[0].id}`} className="qd-btn qd-btn-ghost px-4 py-2.5"><Icon name="compare" className="h-4 w-4" />Comparar edições</Link>}
         <Link href={`/${slug}/pessoas`} className="qd-btn qd-btn-cta px-4 py-2.5"><Icon name="plus" className="h-4 w-4" />Novo servo</Link>
       </div>
