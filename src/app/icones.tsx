@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 // Ícones de traço (estilo Lucide) embutidos para não adicionar dependência.
 const PATHS: Record<string, ReactNode> = {
   alert: <path d="M12 3 2.5 20h19L12 3Zm0 7v5m0 3h.01" />,
+  check: <path d="m5 12 5 5 9-10" />,
   chevron: <path d="m9 6 6 6-6 6" />,
   plus: <path d="M12 5v14M5 12h14" />,
   search: (

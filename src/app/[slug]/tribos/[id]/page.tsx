@@ -17,7 +17,8 @@ export default async function Tribos({ params, searchParams }: {
     if (!e) return null;
     return { e,
       tribos: await tx`select id, nome, cor from app.tribo order by nome`,
-      pessoas: await tx`select f.id::text, f.nome_completo as nome, p.tribo_id from app.participacao p
+      pessoas: await tx`select f.id::text, f.nome_completo as nome, p.tribo_id, p.peso::float8 as peso, p.altura::float8 as altura,
+        f.dados->>'sexo' as sexo, extract(year from age(f.data_nascimento))::int as idade from app.participacao p
         join app.pre_ficha f on f.id = p.pre_ficha_id where p.edicao_id = ${id} order by f.nome_completo`,
       // vazio para quem não tem acesso ao quadrante
       lideres: await tx`select s.id, ps.nome, l.tribo_id from app.servo s join app.setor x on x.id = s.setor_id
@@ -37,42 +38,87 @@ export default async function Tribos({ params, searchParams }: {
   });
   const texto = (s: (typeof d.separacoes)[number]) => `${nome(s.a)} e ${s.b ? nome(s.b) : `o(a) líder ${lider(s.servo_id)?.nome ?? "(sem acesso ao quadrante)"}`}`;
   const semTribo = d.pessoas.filter((p) => !p.tribo_id);
-  return (<>
-    <p><Link href={`/${slug}/edicoes/${id}`}>← Edição</Link></p>
-    <h1>Tribos · {d.e.numero}º {d.e.rotulo}</h1>
-    {erro && <p className="erro">Não foi possível aplicar.</p>}
-    {sobrou && <p className="erro">{Number(sobrou)} pessoa(s) ficaram sem tribo porque as travas não deixaram lugar. Ajuste à mão.</p>}
-    {furadas.map((s) => <p key={s.id} className="erro">Atenção: {texto(s)} estão na mesma tribo. Troque um deles.</p>)}
-    {editar && semTribo.length > 0 && (<form action={enviar}><input type="hidden" name="acao" value="sortear" />
-      <button>Sortear {semTribo.length} sem tribo</button></form>)}
-    {d.tribos.map((t) => {
-      const membros = d.pessoas.filter((p) => p.tribo_id === t.id);
-      return (<section key={t.id}>
-        <h2><span className="cor" style={{ background: t.cor }} /> {t.nome} ({membros.length})</h2>
-        <p>Líderes: {d.lideres.filter((l) => l.tribo_id === t.id).map((l) => (
-          <span key={l.id}>{l.nome}{editar && (<form action={enviar} style={{ display: "inline" }}><input type="hidden" name="acao" value="tirarlider" />
-            <input type="hidden" name="servo" value={l.id} /> <button>Tirar</button></form>)} </span>))}</p>
-        <p>{membros.map((p) => p.nome).join(", ") || "ninguém"}</p>
-      </section>);
-    })}
-    {semTribo.length > 0 && <p>Sem tribo: {semTribo.map((p) => p.nome).join(", ")}</p>}
-    {editar && (<>
-      <h2>Líder de tribo</h2>
-      <form action={enviar}><input type="hidden" name="acao" value="lider" />
-        <select name="servo" required><option value="">Servo do setor Líderes</option>{d.lideres.filter((l) => !l.tribo_id).map((l) => <option key={l.id} value={l.id}>{l.nome}</option>)}</select>{" "}
-        <select name="tribo" required><option value="">Tribo</option>{d.tribos.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}</select>{" "}
-        <button>Definir</button></form>
-      <h2>Travas de separação</h2>
-      <form action={enviar}><input type="hidden" name="acao" value="separar" />
-        <select name="ficha" required><option value="">Campista</option>{d.pessoas.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select> não pode ficar com{" "}
-        <select name="alvo" required><option value="">Selecione</option>
-          <optgroup label="Campistas">{d.pessoas.map((p) => <option key={p.id} value={`ficha:${p.id}`}>{p.nome}</option>)}</optgroup>
-          <optgroup label="Líderes">{d.lideres.map((l) => <option key={l.id} value={`lider:${l.id}`}>{l.nome}</option>)}</optgroup></select>{" "}
-        <button>Criar trava</button></form>
-    </>)}
-    <ul>{d.separacoes.map((s) => <li key={s.id}>{texto(s)}{editar && (<form action={enviar} style={{ display: "inline" }}>
-      <input type="hidden" name="acao" value="desfazer" /><input type="hidden" name="id" value={s.id} /> <button>Remover</button></form>)}</li>)}</ul>
-    {editar && semTribo.length < d.pessoas.length && (<form action={enviar}><input type="hidden" name="acao" value="limpar" />
-      <label><input type="checkbox" name="confirmo" required /> Tirar todos das tribos para refazer o sorteio</label> <button>Limpar tribos</button></form>)}
-  </>);
+  const media = (v: (number | null)[]) => { const n = v.filter((x): x is number => x != null); return n.length ? n.reduce((a, b) => a + b, 0) / n.length : 0; };
+  const sexo = (x: string | null) => x?.trim().charAt(0).toUpperCase() ?? "";
+  const Mover = ({ ficha, atual }: { ficha: string; atual: string | null }) => (
+    <form action={enviar} className="flex shrink-0 items-center gap-1"><input type="hidden" name="acao" value="mover" /><input type="hidden" name="ficha" value={ficha} />
+      <select name="tribo" required defaultValue="" aria-label="Mover para" className="input !w-32 !py-1 text-xs">
+        <option value="" disabled>{atual ? "Mover para…" : "Tribo…"}</option>
+        {d.tribos.filter((t) => t.id !== atual).map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+        {atual && <option value="nenhuma">Sem tribo</option>}
+      </select>
+      <button className="btn-link cursor-pointer text-xs">OK</button></form>);
+  return (<div data-tela>
+    <div className="mb-6"><h1 className="page-title">Divisão de Tribos</h1><p className="page-sub">{d.e.numero}º {d.e.rotulo}{d.e.encerrada_em && " (encerrada)"}</p></div>
+    {(erro || sobrou || furadas.length > 0) && (
+      <div role="alert" className="mb-6 space-y-1 rounded-lg border border-signal/40 bg-signal/10 p-4 text-sm text-ink">
+        {erro && <p>Não foi possível aplicar. Confira se as travas permitem essa tribo.</p>}
+        {sobrou && <p>{Number(sobrou)} pessoa(s) ficaram sem tribo porque as travas não deixaram lugar. Ajuste à mão.</p>}
+        {furadas.map((s) => <p key={s.id}>⚠ {texto(s)} estão na mesma tribo. Troque um deles.</p>)}
+      </div>
+    )}
+    {editar && (
+      <div className="mb-6 flex flex-wrap items-center gap-3">
+        {semTribo.length > 0 && (<form action={enviar}><input type="hidden" name="acao" value="sortear" /><button className="btn-primary cursor-pointer px-4 py-2">Sortear {semTribo.length} sem tribo</button></form>)}
+        {semTribo.length < d.pessoas.length && (<form action={enviar} className="flex items-center gap-2 text-xs text-[#697089]"><input type="hidden" name="acao" value="limpar" />
+          <label className="flex items-center gap-1.5"><input type="checkbox" name="confirmo" required /> Confirmo</label>
+          <button className="btn-danger-link cursor-pointer text-sm">Remover todos das tribos</button></form>)}
+      </div>
+    )}
+    <div className="card mb-6 p-4">
+      <h2 className="mb-3 font-medium text-ink">Fichas sem tribo ({semTribo.length})</h2>
+      <div className="flex flex-wrap gap-2">
+        {semTribo.map((p) => <div key={p.id} className="flex items-center gap-2 rounded-lg border border-line px-3 py-1.5 text-sm">{p.nome}{editar && <Mover ficha={p.id} atual={null} />}</div>)}
+        {!semTribo.length && <p className="text-sm text-ink-soft/60">Todas as fichas estão alocadas.</p>}
+      </div>
+    </div>
+    <div className="grid gap-6 md:grid-cols-2">
+      {d.tribos.map((t) => {
+        const m = d.pessoas.filter((p) => p.tribo_id === t.id);
+        const livres = d.lideres.filter((l) => !l.tribo_id);
+        return (
+          <div key={t.id} className="table-shell">
+            <div className="qd-card-head flex items-center justify-between">
+              <span className="flex items-center gap-2"><span className="inline-block h-3 w-3 rounded-full shadow-sm ring-2 ring-white" style={{ background: t.cor }} aria-hidden />TRIBO {String(t.nome).toUpperCase()}</span>
+              <span className="rounded-full bg-[#eef1f8] px-2.5 py-0.5 font-mono text-xs font-medium text-ink">{m.length} fichas</span>
+            </div>
+            <div className="flex flex-wrap gap-3 border-b border-line px-4 py-2 text-xs text-ink-soft/70">
+              <span>H: {m.filter((p) => sexo(p.sexo) === "M").length}</span><span>M: {m.filter((p) => sexo(p.sexo) === "F").length}</span>
+              <span>Idade média: {media(m.map((p) => p.idade)).toFixed(0)} anos</span><span>Peso médio: {media(m.map((p) => p.peso)).toFixed(0)} kg</span>
+              <span>Altura média: {media(m.map((p) => p.altura)).toFixed(2).replace(".", ",")} m</span>
+            </div>
+            <div className="border-b border-line px-4 py-2">
+              <p className="mb-1 text-xs font-medium text-ink-soft/70">Líderes</p>
+              <div className="mb-2 flex flex-wrap gap-2">
+                {d.lideres.filter((l) => l.tribo_id === t.id).map((l) => (
+                  <span key={l.id} className="rounded-full border border-sky/30 bg-sky/10 px-2 py-1 text-xs text-ink">{l.nome}
+                    {editar && (<form action={enviar} className="ml-1 inline"><input type="hidden" name="acao" value="tirarlider" /><input type="hidden" name="servo" value={l.id} /><button aria-label={`Tirar ${l.nome}`} className="cursor-pointer text-signal">×</button></form>)}</span>))}
+              </div>
+              {editar && (<form action={enviar} className="flex gap-2"><input type="hidden" name="acao" value="lider" /><input type="hidden" name="tribo" value={t.id} />
+                <select name="servo" required aria-label="Novo líder" className="input !py-1 text-xs"><option value="">{livres.length ? "Adicionar líder…" : "Nenhum servo livre no setor LÍDERES"}</option>{livres.map((l) => <option key={l.id} value={l.id}>{l.nome}</option>)}</select>
+                <button aria-label="Adicionar" className="btn-primary cursor-pointer px-3">+</button></form>)}
+            </div>
+            <ul className="text-sm">
+              {m.map((p) => (<li key={p.id} className="flex items-center justify-between gap-3 border-t border-line px-4 py-2 first:border-t-0">
+                <span>{p.nome}<span className="ml-2 font-mono text-xs text-ink-soft/60">{sexo(p.sexo)}</span></span>{editar && <Mover ficha={p.id} atual={t.id} />}</li>))}
+              {!m.length && <li className="px-4 py-2 text-xs text-ink-soft/40">Vazia</li>}
+            </ul>
+          </div>
+        );
+      })}
+    </div>
+    <div className="card mt-6 p-4">
+      <h2 className="mb-3 font-medium text-ink">Travas de separação</h2>
+      {editar && (
+        <form action={enviar} className="flex flex-wrap items-center gap-2 text-sm"><input type="hidden" name="acao" value="separar" />
+          <select name="ficha" required aria-label="Campista" className="input !w-56"><option value="">Campista</option>{d.pessoas.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select> não pode ficar com
+          <select name="alvo" required aria-label="Quem" className="input !w-56"><option value="">Selecione</option>
+            <optgroup label="Campistas">{d.pessoas.map((p) => <option key={p.id} value={`ficha:${p.id}`}>{p.nome}</option>)}</optgroup>
+            <optgroup label="Líderes">{d.lideres.map((l) => <option key={l.id} value={`lider:${l.id}`}>{l.nome}</option>)}</optgroup></select>
+          <button className="qd-btn qd-btn-ghost cursor-pointer">Criar trava</button></form>
+      )}
+      <ul className="mt-2 space-y-1 text-sm">{d.separacoes.map((s) => <li key={s.id} className="flex flex-wrap items-center gap-2">{texto(s)}{editar && (<form action={enviar}>
+        <input type="hidden" name="acao" value="desfazer" /><input type="hidden" name="id" value={s.id} /><button className="btn-danger-link cursor-pointer text-xs">Remover</button></form>)}</li>)}</ul>
+    </div>
+  </div>);
 }

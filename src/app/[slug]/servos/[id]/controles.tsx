@@ -9,7 +9,7 @@ const TOM_FUNCAO: Record<string, string> = { COORDENADOR: "qd-tone-coord", AUXIL
 
 /** Select que salva ao mudar; se o servidor recusar, volta ao valor anterior e mostra o motivo. */
 export function Escolha({ onde, campo, valorInicial, opcoes, desativado }: {
-  onde: Onde; campo: "funcao" | "cerco" | "pago"; valorInicial: string; opcoes: [string, string][]; desativado?: boolean;
+  onde: Onde; campo: "funcao" | "cerco" | "pago" | "forma" | "camiseta"; valorInicial: string; opcoes: [string, string][]; desativado?: boolean;
 }) {
   const [valor, setValor] = useState(valorInicial);
   const [erro, setErro] = useState("");
@@ -105,4 +105,49 @@ export function Adicionar({ setor, setorId, enviar, pessoas, variante }: {
       </div>
     )}
   </>);
+}
+
+export function Presenca({ onde, numero, valor, motivo, desativado }: { onde: Onde; numero: 1 | 2 | 3; valor: boolean | null; motivo: string | null; desativado: boolean }) {
+  const [modal, setModal] = useState(false);
+  const [texto, setTexto] = useState("");
+  const [erro, setErro] = useState("");
+  const [pendente, iniciar] = useTransition();
+  const marcar = (v: "sim" | "nao" | "", m = "") => iniciar(async () => {
+    setErro("");
+    const r = await inline(onde.slug, onde.edicao, onde.servo, `formacao${numero}`, v, m);
+    if (r.error) setErro(r.error); else { setModal(false); setTexto(""); }
+  });
+  const base = "cursor-pointer whitespace-nowrap rounded border px-2 py-1 text-xs disabled:cursor-default disabled:opacity-60";
+  return (<div className="flex items-center gap-1">
+    <button type="button" disabled={pendente || desativado} onClick={() => marcar(valor === true ? "" : "sim")}
+      className={`${base} ${valor === true ? "border-green-600 bg-green-600/10 text-green-700" : "border-line text-ink-soft/70 hover:border-green-600"}`}>Compareceu</button>
+    <button type="button" disabled={pendente || desativado} title={motivo ?? undefined} onClick={() => (valor === false ? marcar("") : setModal(true))}
+      className={`${base} ${valor === false ? "border-signal bg-signal/10 text-signal" : "border-line text-ink-soft/70 hover:border-signal"}`}>Faltou</button>
+    {erro && <span role="alert" className="text-[0.7rem] text-signal">{erro}</span>}
+    {modal && (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) setModal(false); }}>
+        <div className="card w-full max-w-sm space-y-4 p-5">
+          <p className="text-sm text-ink">Por que a pessoa faltou na {numero}ª formação?</p>
+          <textarea autoFocus value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Motivo (opcional)" rows={3} className="input" />
+          <div className="flex justify-end gap-3">
+            <button type="button" onClick={() => setModal(false)} className="btn-link cursor-pointer text-sm">Cancelar</button>
+            <button type="button" disabled={pendente} onClick={() => marcar("nao", texto)} className="btn-primary cursor-pointer px-4 py-1.5 text-sm">Confirmar</button>
+          </div>
+        </div>
+      </div>
+    )}
+  </div>);
+}
+
+export function Valor({ onde, valor, regra, desativado }: { onde: Onde; valor: string; regra: string; desativado: boolean }) {
+  const [erro, setErro] = useState("");
+  const [, iniciar] = useTransition();
+  return (<div>
+    <input aria-label="Valor combinado" inputMode="decimal" defaultValue={valor} placeholder={regra} disabled={desativado} className="input !w-24 !py-1 text-xs" onBlur={(e) => {
+      const novo = e.target.value;
+      if (novo === valor) return;
+      iniciar(async () => { const r = await inline(onde.slug, onde.edicao, onde.servo, "valor", novo); setErro(r.error ?? ""); });
+    }} />
+    {erro && <p role="alert" className="text-[0.7rem] text-signal">{erro}</p>}
+  </div>);
 }

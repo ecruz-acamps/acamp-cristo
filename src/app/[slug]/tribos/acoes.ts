@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import { exigirAcesso } from "@/lib/auth";
 import { noContexto } from "@/lib/db";
+import { definirTribo } from "@/lib/edicoes.mjs";
 import { sortear } from "@/lib/sorteio.mjs";
 
 export async function acao(slug: string, edicaoId: string, dados: FormData) {
@@ -29,6 +30,8 @@ export async function acao(slug: string, edicaoId: string, dados: FormData) {
         sobrou = r.pendentes.length;
       } else if (tipo === "limpar" && dados.has("confirmo")) {
         n = (await tx`update app.participacao set tribo_id = null where edicao_id = ${edicaoId} and tribo_id is not null`).count;
+      } else if (tipo === "mover") {
+        n = (await definirTribo(tx, edicaoId, t("ficha"), t("tribo") === "nenhuma" ? null : t("tribo") || null)) ? 1 : 0;
       } else if (tipo === "lider") {
         n = (await tx`insert into app.tribo_lider (acampamento_id, edicao_id, servo_id, tribo_id)
           select ${a}, ${edicaoId}, s.id, ${t("tribo")} from app.servo s join app.setor x on x.id = s.setor_id

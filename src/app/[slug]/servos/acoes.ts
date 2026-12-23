@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { exigirAcesso } from "@/lib/auth";
 import { noContexto } from "@/lib/db";
 import { pode } from "@/lib/permissoes.mjs";
+import { FORMAS } from "@/lib/pagamentos.mjs";
 
 const PERMS = ["quadrante.editar", "quadrante.setor"];
 
@@ -74,7 +75,7 @@ export async function acao(slug: string, edicaoId: string, dados: FormData) {
 }
 
 /** Alteração de um campo direto na lista (salva ao mudar). Devolve a mensagem quando o banco recusa. */
-export async function inline(slug: string, edicaoId: string, servoId: string, campo: "funcao" | "cerco" | "pago" | "resposta" | "retirar", valor: string, motivo = ""): Promise<{ error?: string }> {
+export async function inline(slug: string, edicaoId: string, servoId: string, campo: "funcao" | "cerco" | "pago" | "resposta" | "retirar" | "forma" | "valor" | "camiseta" | "formacao1" | "formacao2" | "formacao3", valor: string, motivo = ""): Promise<{ error?: string }> {
   const { contaId, acampamento, permissoes } = await exigirAcesso(slug, PERMS);
   const editar = pode(permissoes, "quadrante.editar"), a = acampamento.id;
   if (!editar && campo !== "resposta") return { error: "Sem permissão." };
@@ -88,6 +89,21 @@ export async function inline(slug: string, edicaoId: string, servoId: string, ca
         select s.id, s.acampamento_id, ${valor === "sim"} from app.servo s join app.edicao e on e.id = s.edicao_id
         where s.id = ${servoId} and s.edicao_id = ${edicaoId} and e.encerrada_em is null
         on conflict (servo_id) do update set pago = excluded.pago`).count;
+      else if (campo === "camiseta") n = (await tx`select app.definir_camiseta(${servoId}, ${edicaoId}, ${valor || null}) as ok`)[0].ok ? 1 : 0;
+      else if (campo === "forma" || campo === "valor") {
+        const forma = campo === "forma" && FORMAS.includes(valor) ? valor : null;
+        const quantia = campo === "valor" && valor.trim() ? Number(valor.replace(",", ".")) : null;
+        if (quantia !== null && !(Number.isFinite(quantia) && quantia >= 0)) return false;
+        const base = tx`insert into app.servo_pagamento (servo_id, acampamento_id, forma, valor)
+          select s.id, s.acampamento_id, ${forma}, ${quantia} from app.servo s join app.edicao e on e.id = s.edicao_id
+          where s.id = ${servoId} and s.edicao_id = ${edicaoId} and e.encerrada_em is null`;
+        n = (campo === "forma" ? await tx`${base} on conflict (servo_id) do update set forma = excluded.forma`
+          : await tx`${base} on conflict (servo_id) do update set valor = excluded.valor`).count;
+      } else if (campo.startsWith("formacao")) {
+        const i = campo.slice(-1), presente = valor === "" ? null : valor === "sim";
+        n = (await tx`update app.servo set ${tx(`formacao${i}`)} = ${presente}, ${tx(`motivo_falta${i}`)} = ${presente === false ? motivo.trim().slice(0, 200) || null : null}
+          where id = ${servoId} and edicao_id = ${edicaoId}`).count;
+      }
       else if (campo === "retirar") n = (await tx`delete from app.servo where id = ${servoId} and edicao_id = ${edicaoId}`).count;
       else {
         const status = valor === "SIM" || valor === "AGUARDANDO" ? "ATIVO" : valor;
@@ -105,5 +121,6 @@ export async function inline(slug: string, edicaoId: string, servoId: string, ca
     return { error: m.startsWith("REGRA: ") ? m.slice(7) : "Não salvou." };
   }
   revalidatePath(`/${slug}/servos/${edicaoId}`);
+  revalidatePath(`/${slug}/formacao/${edicaoId}`);
   return {};
 }
