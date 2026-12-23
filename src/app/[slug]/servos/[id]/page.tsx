@@ -9,10 +9,11 @@ const FUNCOES = ["COORDENADOR", "AUXILIAR", "APOIO", "INTEGRANTE"];
 const CAMISETAS = ["PP", "P", "M", "G", "GG", "X1", "X2", "X3", "XG", "X4"];
 
 export default async function Quadrante({ params, searchParams }: {
-  params: Promise<{ slug: string; id: string }>; searchParams: Promise<{ erro?: string }>;
+  params: Promise<{ slug: string; id: string }>; searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const { slug, id } = await params;
-  const { erro } = await searchParams;
+  const busca = await searchParams;
+  const { erro, regra } = busca;
   const { contaId, acampamento, permissoes } = await exigirAcesso(slug, ["quadrante.ver", "quadrante.editar", "quadrante.setor"]);
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const podeEditar = pode(permissoes, "quadrante.editar");
@@ -22,10 +23,14 @@ export default async function Quadrante({ params, searchParams }: {
     return {
       e,
       setores: await tx`select id, nome from app.setor order by ordem, nome`,
-      servos: await tx`select s.id, s.setor_id, s.funcao, s.status, s.confirmado, s.motivo, p.nome, p.celular, p.camiseta
-        from app.servo s join app.pessoa p on p.id = s.pessoa_id where s.edicao_id = ${id}
+      servos: await tx`select s.id, s.setor_id, s.funcao, s.status, s.confirmado, s.motivo, p.nome, p.celular, p.camiseta,
+          case when q.setor_id = s.setor_id and q.vezes >= 2 then q.vezes end as repetido,
+          case when s.status = 'ATIVO' and ${!e.encerrada_em} then (select string_agg(i.texto, ' ') from app.impedimentos(p.id, s.edicao_id) i) end as impedimento
+        from app.servo s join app.pessoa p on p.id = s.pessoa_id left join app.setor_seguido() q on q.pessoa_id = p.id
+        where s.edicao_id = ${id}
         order by array_position(array['COORDENADOR','AUXILIAR','APOIO','INTEGRANTE'], s.funcao), p.nome`,
-      pessoas: podeEditar ? await tx`select p.id::text, p.nome from app.pessoa p
+      pessoas: podeEditar ? await tx`select p.id::text, p.nome || coalesce(' (' || q.vezes || 'x seguidas em ' || q.setor || ')', '') as nome from app.pessoa p
+          left join (select x.pessoa_id, x.vezes, t.nome as setor from app.setor_seguido() x join app.setor t on t.id = x.setor_id where x.vezes >= 2) q on q.pessoa_id = p.id
           where p.bloqueada_em is null and not exists (select 1 from app.servo s where s.pessoa_id = p.id and s.edicao_id = ${id})
         union all select 'f:' || f.id, f.nome_completo || ' (ex-campista)' from app.pre_ficha f
           where f.status = 'participou' and not exists (select 1 from app.pessoa p where p.pre_ficha_id = f.id)
@@ -46,6 +51,12 @@ export default async function Quadrante({ params, searchParams }: {
     <p>{ativos.length} servos ativos · {ativos.filter((s) => s.confirmado).length} confirmados{!aberta && " · encerrada"}</p>
     <p><small>Camisetas: {CAMISETAS.map((c) => [c, ativos.filter((s) => s.camiseta === c).length] as const).filter(([, n]) => n).map(([c, n]) => `${c}: ${n}`).join(" · ") || "nenhuma informada"}</small></p>
     {erro && <p className="erro">Não foi possível aplicar. Recusa e desistência exigem o motivo; cada pessoa serve em um só setor.</p>}
+    {regra && (<div className="erro"><p>{regra}</p>
+      {pode(permissoes, "*") && busca.acao && (busca.pessoa || busca.id) && (
+        <form action={enviar}>
+          {["acao", "pessoa", "id", "setor", "funcao", "resposta"].map((k) => busca[k] ? <input key={k} type="hidden" name={k} value={busca[k]} /> : null)}
+          <input name="autorizou" required minLength={3} maxLength={150} placeholder="Quem autorizou" /> <button>Liberar e aplicar</button>
+          <br /><small>A liberação vale para geladeira e liderança anterior; neocampista não pode ser liberado.</small></form>)}</div>)}
     {d.setores.map((setor) => {
       const lista = d.servos.filter((s) => s.setor_id === setor.id);
       if (!lista.length) return null;
@@ -53,7 +64,8 @@ export default async function Quadrante({ params, searchParams }: {
         <h2>{setor.nome} ({lista.filter((s) => s.status === "ATIVO").length})</h2>
         {lista.map((s) => (
           <details key={s.id}>
-            <summary>{s.nome} · {s.funcao.toLowerCase()} · {s.status !== "ATIVO" ? s.status.toLowerCase() : s.confirmado ? "confirmado" : "a chamar"}{s.camiseta ? ` · ${s.camiseta}` : ""}</summary>
+            <summary>{s.nome} · {s.funcao.toLowerCase()} · {s.status !== "ATIVO" ? s.status.toLowerCase() : s.confirmado ? "confirmado" : "a chamar"}{s.camiseta ? ` · ${s.camiseta}` : ""}{s.impedimento ? <span className="erro"> · impedimento</span> : null}{s.repetido ? <span className="erro"> · {s.repetido}x seguidas neste setor</span> : null}</summary>
+            {s.impedimento && <p className="erro">{s.impedimento}</p>}
             <p>{s.celular ?? "sem telefone"}{s.motivo ? ` · motivo: ${s.motivo}` : ""}</p>
             {marcar && (<>
               <form action={enviar}><Oculto tipo="resposta" servo={s.id} />

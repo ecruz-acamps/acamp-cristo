@@ -77,6 +77,17 @@ O responsável vê só os núcleos ligados a ele. A selfie fica no banco, então
 O PDF é pelo botão de imprimir do navegador. Não há avisos por WhatsApp nem QR Code Pix.
 O endereço precisa ser acessível de fora para a pessoa preencher em casa (túnel ou proxy com HTTPS).
 
+## Regras para servir
+
+Valem ao incluir um servo e ao voltar alguém para ativo:
+
+- **Neocampista** de edição ainda não encerrada não serve. Não há liberação.
+- **Geladeira** (na tela da pessoa, só administrador): impede até a data escolhida. Os demais não veem o motivo.
+- **Líder** na edição imediatamente anterior da mesma modalidade, ainda não encerrada, precisa de liberação.
+- **Setor repetido:** aviso quando a pessoa serviu 2 vezes ou mais seguidas no mesmo setor. Não impede.
+
+Geladeira e liderança anterior podem ser liberadas pelo administrador, informando quem autorizou.
+
 ## Configurações e pessoas
 
 Começando do zero: entre como administrador, revise os **termos** e as **modalidades** em Configurações (os termos que

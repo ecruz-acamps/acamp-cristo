@@ -53,3 +53,23 @@ export async function bloquear(slug: string, id: string, dados: FormData) {
   }
   redirect(`/${slug}/pessoas/${id}?${ok ? "ok=1" : "erro=1"}`);
 }
+
+export async function geladeira(slug: string, id: string, dados: FormData) {
+  const { contaId, acampamento } = await exigirAcesso(slug, "*");
+  const t = (k: string) => String(dados.get(k) ?? "").trim().replace(/\s+/g, " ");
+  const a = acampamento.id, tirar = t("acao") === "tirar";
+  let ok = false;
+  try {
+    ok = await noContexto(contaId, a, async (tx) => {
+      const r = tirar
+        ? await tx`update app.geladeira set retirada_em = now() where pessoa_id = ${id} and retirada_em is null`
+        : await tx`insert into app.geladeira (acampamento_id, pessoa_id, ate, motivo, solicitado_por)
+            select ${a}, ${id}, ${t("ate")}::date, ${t("motivo").slice(0, 1000)}, ${t("solicitado").slice(0, 150)}
+            where ${t("ate")}::date >= app.hoje()`;
+      if (r.count) await tx`insert into app.auditoria (acampamento_id, conta_id, acao, detalhe)
+        values (${a}, ${contaId}, ${tirar ? "geladeira.tirar" : "geladeira.colocar"}, ${tx.json({ pessoa: id })})`;
+      return r.count > 0;
+    });
+  } catch { ok = false; }
+  redirect(`/${slug}/pessoas/${id}?${ok ? "ok=1" : "erro=1"}`);
+}
