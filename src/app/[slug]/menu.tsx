@@ -7,7 +7,7 @@ import { Faixa } from "../faixa";
 import { Icon } from "../icones";
 
 const PUBLICAS = ["inscricao", "cerco", "ficha", "servir"];
-const DENTRO: Record<string, string> = { fichas: "fichas-online", acompanhar: "prefichas" };
+const DENTRO: Record<string, string> = { acompanhar: "prefichas" };
 // [rota, rótulo, ícone, precisa de edição, permissões]
 const QUADRANTE = ["quadrante.ver", "quadrante.editar"];
 const NAV: [string, string, string, boolean, string[]][] = [
@@ -16,7 +16,8 @@ const NAV: [string, string, string, boolean, string[]][] = [
   ["inscricoes", "Inscrição de servos", "clipboard", true, QUADRANTE],
   ["formacao", "Formação", "book", true, QUADRANTE],
   ["escala", "Cerco de Jericó", "clock", true, QUADRANTE],
-  ["fichas-online", "Fichas (Neocampistas)", "clipboard", false, ["prefichas.editar", "prefichas.nucleo"]],
+  ["fichas", "Fichas (Neocampistas)", "clipboard", true, ["prefichas.ver"]],
+  ["fichas-online", "Fichas online", "inbox", false, ["prefichas.editar", "prefichas.nucleo"]],
   ["tribos", "Tribos", "flag", true, ["prefichas.ver"]],
   ["evangelizacao", "Evangelização", "users", true, QUADRANTE],
   ["prefichas", "Pré-fichas", "inbox", false, ["prefichas.ver", "prefichas.nucleo"]],
