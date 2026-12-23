@@ -204,5 +204,5 @@ Em **/plataforma** (link "Administrar acampamentos" na página inicial) o admini
 
 - A aprovação da ficha online acha a pré-ficha pelo CPF.
 - Pagamento conferido e comprovante do WhatsApp aparecem na ficha do neocampista.
-- Retirar o neocampista libera o cartão, sem comprovante nem pagamento da pessoa anterior.
+- **Retirar da missão** devolve a pessoa à fila, na posição que tinha, e libera o cartão, sem comprovante nem pagamento da pessoa anterior.
 - A consulta de fichas por núcleo que a Governança pede a um sistema externo **não** é oferecida.

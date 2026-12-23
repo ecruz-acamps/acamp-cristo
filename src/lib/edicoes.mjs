@@ -18,12 +18,15 @@ export async function incluir(tx, a, edicaoId, fichaId) {
   return true;
 }
 
-// Sai da edição e continua como Confirmado; a posição original na fila é preservada se voltar a "Aguardando".
+// Sai da edição e volta para a fila ("Aguardando"), na posição que tinha: a data de entrada não muda.
 export async function retirar(tx, a, edicaoId, fichaId) {
   const e = await aberta(tx, edicaoId);
   if (!e) return false;
   const r = await tx`delete from app.participacao where edicao_id = ${edicaoId} and pre_ficha_id = ${fichaId}`;
-  if (r.count) await anotar(tx, a, fichaId, `Retirado(a) da edição ${e.numero}`);
+  if (r.count) {
+    await tx`update app.pre_ficha set status = 'aguardando' where id = ${fichaId} and status = 'confirmado'`;
+    await anotar(tx, a, fichaId, `Retirado(a) da edição ${e.numero}; voltou para a fila`);
+  }
   return r.count > 0;
 }
 

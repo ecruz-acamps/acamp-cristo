@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import { exigirAcesso } from "@/lib/auth";
 import { noContexto } from "@/lib/db";
+import { retirar } from "@/lib/edicoes.mjs";
 import { desistir, gravar } from "@/lib/fichas.mjs";
 
 export type Estado = { erro?: string; existe?: string; vez: number; valores?: Record<string, string> };
@@ -37,6 +38,7 @@ export async function acao(slug: string, edicaoId: string, dados: FormData) {
     ok = await noContexto(contaId, a, async (tx) => {
       let feito = false;
       if (t("acao") === "desistir") feito = await desistir(tx, a, edicaoId, t("ficha"), t("motivo"));
+      else if (t("acao") === "retirar") feito = await retirar(tx, a, edicaoId, t("ficha"));
       else if (t("acao") === "valor") {
         const v = Number(t("valor").replace(",", "."));
         if (t("valor") && v >= 0) feito = (await tx`update app.edicao set valor_campista = ${v} where id = ${edicaoId} and encerrada_em is null`).count > 0;

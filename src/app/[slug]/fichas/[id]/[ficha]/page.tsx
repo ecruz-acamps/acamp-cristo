@@ -53,6 +53,10 @@ export default async function Ficha({ params, searchParams }: {
             <input type="file" name="arquivo" required accept="application/pdf,image/jpeg,image/png" className="text-sm" /><button className="qd-btn qd-btn-ghost text-sm">Enviar</button></form>)}
         </div>)}
       {editar && f.na_edicao && (
+        <details className="card p-4 mb-4 text-sm"><summary className="cursor-pointer font-semibold text-[var(--ink)]">Retirar da missão</summary>
+          <p className="my-2 text-xs text-[var(--ink-soft)]/70">A pessoa volta para a fila, na posição que tinha. O número, o pagamento e os arquivos desta ficha são apagados, e o cartão da ficha online fica livre.</p>
+          <form action={acao.bind(null, slug, id)}><input type="hidden" name="acao" value="retirar" /><input type="hidden" name="ficha" value={ficha} /><button className="btn-danger-link">Confirmar retirada</button></form></details>)}
+      {editar && f.na_edicao && (
         <form className="card p-4 space-y-3" action={acao.bind(null, slug, id)}><h2 className="font-semibold text-[var(--ink)]">Desistiu</h2>
           <input type="hidden" name="acao" value="desistir" /><input type="hidden" name="ficha" value={ficha} />
           <label className="block text-xs text-[var(--ink-soft)]/70 space-y-1">Motivo<input name="motivo" required maxLength={500} className="input text-sm w-full" /></label><button className="btn-danger-link">Registrar desistência</button></form>)}

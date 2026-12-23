@@ -2,6 +2,7 @@ import { test, after, before } from "node:test";
 import assert from "node:assert/strict";
 import postgres from "postgres";
 import { gravar } from "../src/lib/fichas.mjs";
+import { retirar } from "../src/lib/edicoes.mjs";
 
 const admin = postgres(process.env.DATABASE_ADMIN_URL, { max: 1, onnotice: () => {} });
 const app = postgres(process.env.DATABASE_URL, { max: 1, onnotice: () => {} });
@@ -52,7 +53,12 @@ test("aprovar acha a pré-ficha pelo CPF, leva o pagamento e retirar libera o ca
   await conferido(new Date());
   assert.equal((await part(antiga)).pago, true, "o comprovante do WhatsApp vale para o PIX");
 
-  await como((tx) => tx`delete from app.participacao where edicao_id = ${edicao} and pre_ficha_id = ${antiga}`);
+  const fila = async () => (await admin`select status, entrada_fila_em from app.pre_ficha where id = ${antiga}`)[0];
+  const antes = await fila();
+  assert.equal(antes.status, "confirmado");
+  assert.equal(await como((tx) => retirar(tx, a, edicao, antiga)), true);
+  const depois = await fila();
+  assert.deepEqual([depois.status, +depois.entrada_fila_em], ["aguardando", +antes.entrada_fila_em]);
   const [c] = await admin`select status, pre_ficha_id, dados from app.ficha_online where id = ${cartao}`;
   assert.deepEqual([c.status, c.pre_ficha_id, c.dados], ["DISPONIVEL", null, null]);
   const [s] = await admin`select ficha_id from app.comprovante where acampamento_id = ${a}`;
