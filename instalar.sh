@@ -59,6 +59,11 @@ if [ -n "$volume" ]; then
   echo "Backup em $arquivo"
 fi
 
+# ---------- Atualização pela tela ----------
+mkdir -p atualizacao/pedido atualizacao/status
+chmod 755 atualizacao atualizacao/status
+[ "$(stat -c %u atualizacao/pedido)" = 1000 ] || $SUDO chown 1000:1000 atualizacao/pedido
+
 # ---------- Subir ----------
 info "Construindo e subindo (a primeira vez demora alguns minutos)"
 dc up -d --build
@@ -99,6 +104,63 @@ if [ "$total" = "0" ]; then
   else
     echo "Nenhum acampamento ainda. Rode ./instalar.sh num terminal para criar o primeiro."
   fi
+fi
+
+# ---------- Quem pode atualizar pela tela ----------
+if ! grep -Eq '^ADMIN_PLATAFORMA=.+' .env; then
+  dono=$(dc exec -T db psql -U postgres -d acamp -Atc "select c.email from app.conta c join app.pessoa p on p.conta_id = c.id
+    join app.pessoa_perfil pp on pp.pessoa_id = p.id join app.perfil f on f.id = pp.perfil_id where '*' = any(f.permissoes)
+    order by c.criado_em limit 1")
+  if [[ "$dono" =~ ^[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+$ ]]; then
+    definir ADMIN_PLATAFORMA "$dono"
+    dc up -d app
+  fi
+fi
+
+# ---------- Serviço que atende o botão "Atualizar o sistema" ----------
+if command -v systemctl >/dev/null && [ -d /run/systemd/system ]; then
+  raiz=$(pwd)
+  unidade() { $SUDO tee "/etc/systemd/system/$1" >/dev/null; }
+  unidade acamp-atualizar.service <<UNIT
+[Unit]
+Description=Acamp Cristo: atualização pela tela
+StartLimitIntervalSec=0
+[Service]
+Type=oneshot
+Environment=HOME=/root
+ExecStart=/usr/bin/env bash "$raiz/scripts/atualizar.sh"
+TimeoutStartSec=30min
+UNIT
+  unidade acamp-atualizar.path <<UNIT
+[Unit]
+Description=Acamp Cristo: aguarda o pedido de atualização
+[Path]
+PathExists=$raiz/atualizacao/pedido/atualizar
+PathExists=$raiz/atualizacao/pedido/verificar
+[Install]
+WantedBy=multi-user.target
+UNIT
+  unidade acamp-atualizar.timer <<UNIT
+[Unit]
+Description=Acamp Cristo: confere se há versão nova
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=30min
+Unit=acamp-atualizar.service
+[Install]
+WantedBy=timers.target
+UNIT
+  $SUDO systemctl daemon-reload
+  $SUDO systemctl enable --now acamp-atualizar.path acamp-atualizar.timer >/dev/null 2>&1 || echo "AVISO: não consegui ligar a atualização pela tela."
+  versao=$(git -c safe.directory="$raiz" rev-parse HEAD 2>/dev/null) || versao=""
+  if [ -n "$versao" ]; then
+    printf '%s\n' "$versao" | $SUDO tee atualizacao/status/versao >/dev/null
+    $SUDO rm -f atualizacao/status/novidades.txt
+    $SUDO chmod 644 atualizacao/status/versao
+  fi
+  echo "Atualização pela tela: Configurações > Atualização (usuário: $(sed -n 's/^ADMIN_PLATAFORMA=//p' .env))."
+else
+  echo "Sem systemd: a atualização pela tela fica desligada."
 fi
 
 info "Pronto: http://127.0.0.1:4005"

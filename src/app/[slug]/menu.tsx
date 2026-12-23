@@ -40,7 +40,7 @@ const NAV: [string, string, string, boolean, string[]][] = [
   ["configuracoes", "Configurações", "settings", false, ["configuracao.gerenciar"]],
 ];
 
-export type Camp = { nome: string; usuario: string; permissoes: string[]; edicoes: { id: string; nome: string }[]; escolhida: string | null };
+export type Camp = { nome: string; usuario: string; permissoes: string[]; edicoes: { id: string; nome: string }[]; escolhida: string | null; novidades: number };
 
 export function Moldura({ slug, camp, sairAction, children }: { slug: string; camp: Camp | null; sairAction: () => Promise<void>; children: React.ReactNode }) {
   const [aberto, setAberto] = useState(false);
@@ -91,6 +91,7 @@ export function Moldura({ slug, camp, sairAction, children }: { slug: string; ca
                 on ? "bg-white/12 font-medium text-white shadow-[inset_3px_0_0_var(--brass-bright)]" : "text-paper/75 hover:bg-white/8 hover:text-white"}`}>
               <Icon name={icone} className={`h-[17px] w-[17px] shrink-0 transition-colors ${on ? "text-brass-bright" : "text-paper/55 group-hover:text-brass-bright"}`} />
               <span className="truncate">{rotulo}</span>
+              {rota === "configuracoes" && camp.novidades > 0 && <span title="Há versão nova" className="ml-auto rounded-full bg-brass px-1.5 text-[0.65rem] font-semibold text-ink">{camp.novidades}</span>}
             </Link>
           );
         })}

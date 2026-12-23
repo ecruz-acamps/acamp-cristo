@@ -1,6 +1,8 @@
 import { TIPOS } from "@/lib/servir.mjs";
 import Link from "next/link";
-import { exigirAcesso } from "@/lib/auth";
+import { contaDaSessao, exigirAcesso } from "@/lib/auth";
+import { adminDoServidor, situacao } from "@/lib/atualizacao";
+import { Atualizar } from "./atualizar";
 import { noContexto } from "@/lib/db";
 import { acao } from "./acoes";
 
@@ -22,7 +24,8 @@ export default async function Configuracoes({ params, searchParams }: {
     setores: await tx`select id, nome, ordem from app.setor order by ordem, nome`,
   }));
   const enviar = acao.bind(null, slug);
-  const aba = ABAS.find(([id]) => id === pedida)?.[0] ?? "geral";
+  const abas = adminDoServidor((await contaDaSessao()).email) ? [...ABAS, ["atualizacao", "Atualização"]] : ABAS;
+  const aba = abas.find(([id]) => id === pedida)?.[0] ?? "geral";
   const salvar = "btn-primary px-4 py-2 text-sm", mini = "btn-link px-3 text-sm", perigo = "text-sm text-[var(--signal)] px-2";
   const rotulo = "block text-sm font-medium", nota = "text-sm text-[var(--ink-soft)]/80 mb-3", marca = "flex items-center gap-2 text-sm";
   const sexo = (v?: string | null) => (<select name="sexo" defaultValue={v ?? ""} aria-label="Sexo" className="input w-36">
@@ -32,7 +35,7 @@ export default async function Configuracoes({ params, searchParams }: {
     <div data-tela className="max-w-3xl">
       <h1 className="page-title mb-6">Configurações</h1>
       <nav aria-label="Seções das configurações" className="flex flex-wrap gap-x-5 gap-y-1 mb-6 text-sm border-b border-[var(--line)]">
-        {ABAS.map(([id, nome]) => (
+        {abas.map(([id, nome]) => (
           <Link key={id} href={`/${slug}/configuracoes?aba=${id}`} aria-current={id === aba ? "page" : undefined}
             className={`-mb-px whitespace-nowrap border-b-2 px-1 pb-2 ${id === aba ? "border-[var(--sky)] font-medium text-[var(--ink)]" : "border-transparent text-[var(--ink-soft)]/70 hover:text-[var(--ink)]"}`}>
             {nome}
@@ -64,6 +67,8 @@ export default async function Configuracoes({ params, searchParams }: {
           <button className={salvar}>Salvar termos da ficha</button>
         </form>
       </>)}
+
+      {aba === "atualizacao" && <Atualizar slug={slug} inicial={await situacao()} />}
 
       {aba === "perguntas" && (<>
         <p className={nota}>Nome, CPF, celular, casamento e disponibilidade são sempre perguntados. Nas perguntas de escolha, uma opção por linha.</p>

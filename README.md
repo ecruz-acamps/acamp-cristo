@@ -26,6 +26,13 @@ A aplicação escuta em `127.0.0.1:4005`; publique pelo túnel Cloudflare.
 Para acessar pela rede local, rode `./instalar.sh --rede` e abra `http://IP-DO-SERVIDOR:4005`.
 O tráfego vai sem criptografia: use só em rede confiável e não abra a porta para a internet. `./instalar.sh --local` desfaz.
 
+## Atualizar pela tela
+
+Configurações > Atualização. O botão aparece só para o e-mail em `ADMIN_PLATAFORMA` (no `.env`), porque vale para
+todos os acampamentos. A aplicação apenas grava um pedido; o serviço `acamp-atualizar` do servidor (criado pelo
+`./instalar.sh`) faz `git pull` e `./instalar.sh`. Ele roda como root: quem puder enviar código para o `main` deste
+repositório pode executar comandos no servidor, então proteja a conta do GitHub com verificação em duas etapas.
+
 ## Backup, restauração e senhas
 
 - **Backup automático:** o container `backup` grava um dump por dia em `backups/` e guarda 14 dias. Os arquivos são do
