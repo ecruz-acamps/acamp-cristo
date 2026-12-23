@@ -3,3 +3,7 @@ node_modules/
 .env
 *.tsbuildinfo
 backups/
+*.db
+*.db-*
+*.dump
+*.sql.gz

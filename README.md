@@ -6,19 +6,21 @@ Sistema único e multi-tenant para gerenciar acampamentos.
 |---|---|---|
 | 1 | Fundação: acampamentos, login, perfis, auditoria, isolamento | pronta (primeira versão) |
 | 2 | Pré-fichas | primeira versão: formulário público (`/<acampamento>/inscricao`), fila, status, recusas e histórico |
-| 3 | Núcleos | a fazer |
-| 4 | Quadrante | a fazer |
+| 3 | Núcleos | primeira versão: áreas e responsáveis; falta a ficha online |
+| 4 | Quadrante | primeira versão: servos, formações, pagamentos, Cerco e tribos |
 | 5 | Estatuto (opcional por acampamento) | a fazer |
 
-## Subir com Docker
+## Instalar (Linux com Docker)
 
 ```bash
-cp .env.example .env    # preencha as senhas
-docker compose up -d --build
-docker compose run --rm -e ADMIN_SENHA='uma-senha-forte' \
-  -e DATABASE_ADMIN_URL="postgres://postgres:SENHA_POSTGRES@db:5432/acamp" \
-  migrar npm run criar-acampamento -- meu-acampamento "Meu Acampamento" voce@exemplo.com "Seu Nome"
+git clone https://github.com/ecruz-acamps/acamp-cristo.git
+cd acamp-cristo
+./instalar.sh
 ```
+
+O script oferece instalar o Docker se faltar, gera as senhas em `.env`, sobe os containers e pede os dados do primeiro
+acampamento. Para atualizar, `git pull && ./instalar.sh`: ele faz backup do banco em `backups/` antes de reconstruir.
+Os backups ficam na própria máquina e não são apagados sozinhos; copie para outro lugar.
 
 A aplicação escuta em `127.0.0.1:4005`; publique pelo túnel Cloudflare.
 

@@ -2,3 +2,8 @@ node_modules
 .next
 .env
 .git
+*.db
+*.db-*
+*.dump
+*.sql.gz
+backups
