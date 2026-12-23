@@ -77,6 +77,7 @@ export default async function Quadrante({ params, searchParams }: {
     {!d.servos.length && <p>Nenhum servo para mostrar.</p>}
     {editar && (<>
       <h2>Adicionar servo</h2>
+      <p><Link href={`/${slug}/pessoas`}>Cadastrar com telefone e outros dados</Link></p>
       <form className="col" action={enviar}><input type="hidden" name="acao" value="incluir" />
         <label>Pessoa já cadastrada<select name="pessoa"><option value="">— nova pessoa —</option>{d.pessoas.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></label>
         <label>Ou nome da nova pessoa<input name="nome" maxLength={200} /></label>

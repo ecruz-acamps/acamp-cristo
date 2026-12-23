@@ -17,7 +17,7 @@ export async function acao(slug: string, edicaoId: string, dados: FormData) {
       if (tipo === "sortear") {
         const pessoas = await tx`select f.id::text, f.dados->>'sexo' as sexo, extract(year from age(f.data_nascimento))::int as idade,
           p.tribo_id as tribo from app.participacao p join app.pre_ficha f on f.id = p.pre_ficha_id where p.edicao_id = ${edicaoId}`;
-        const tribos = (await tx`select id from app.tribo`).map((x) => x.id as string);
+        const tribos = (await tx`select id from app.tribo where ativa`).map((x) => x.id as string);
         const separados = (await tx`select ficha_a::text as a, ficha_b::text as b from app.separacao
           where edicao_id = ${edicaoId} and ficha_b is not null`).map((x) => [x.a, x.b] as [string, string]);
         const vetadas: Record<string, string[]> = {};

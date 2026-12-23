@@ -50,6 +50,11 @@ Vêm: núcleos e suas áreas, edições, tribos, fichas, data e ordem da fila, s
 **Não** vêm: contas de participantes e da equipe, preferências, fotos e certidões.
 Na virada: pare o formulário antigo, importe e só então divulgue o novo.
 
+## Configurações e pessoas
+
+Começando do zero: entre como administrador, revise os **termos** e as **modalidades** em Configurações (os termos que
+vêm no sistema são um resumo), ajuste tribos e setores e cadastre as **Pessoas**. Só o administrador bloqueia alguém.
+
 ## Quadrante
 
 - **Servos e setores:** por edição; respostas (sim, não, desistiu) e camiseta.
