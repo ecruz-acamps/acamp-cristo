@@ -1,15 +1,15 @@
-import Link from "next/link";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { exigirAcesso } from "@/lib/auth";
 import { noContexto } from "@/lib/db";
 
 export default async function Servos({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const { contaId, acampamento } = await exigirAcesso(slug, ["quadrante.ver", "quadrante.editar", "quadrante.setor"]);
-  const edicoes = await noContexto(contaId, acampamento.id, (tx) => tx`select e.id, e.numero, m.rotulo, e.encerrada_em
-    from app.edicao e join app.modalidade m on m.valor = e.modalidade order by (e.encerrada_em is not null), m.ordem, e.numero desc`);
-  return (<>
-    <h1>Quadrante de servos</h1>
-    <ul>{edicoes.map((e) => <li key={e.id}><Link href={`/${slug}/servos/${e.id}`}>{e.numero}º {e.rotulo}</Link>{e.encerrada_em ? " (encerrada)" : ""}</li>)}</ul>
-    {!edicoes.length && <p>Crie a primeira edição em Edições e tribos.</p>}
-  </>);
+  const edicoes = await noContexto(contaId, acampamento.id, (tx) => tx`select e.id from app.edicao e join app.modalidade m on m.valor = e.modalidade
+    order by (e.encerrada_em is not null), m.ordem, e.numero desc`);
+  const escolhida = (await cookies()).get("edicao")?.value;
+  const alvo = edicoes.find((e) => e.id === escolhida) ?? edicoes[0];
+  if (alvo) redirect(`/${slug}/servos/${alvo.id}`);
+  return <><h1>Quadrante de Servos</h1><p>Crie a primeira missão em Edições.</p></>;
 }

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 // Ícones de traço (estilo Lucide) embutidos para não adicionar dependência.
 const PATHS: Record<string, ReactNode> = {
+  alert: <path d="M12 3 2.5 20h19L12 3Zm0 7v5m0 3h.01" />,
   chevron: <path d="m9 6 6 6-6 6" />,
   plus: <path d="M12 5v14M5 12h14" />,
   search: (
@@ -144,4 +145,30 @@ export function Icon({ name, className = "h-4 w-4" }: { name: string; className?
       {PATHS[name] ?? PATHS.users}
     </svg>
   );
+}
+
+// Ícone + cor pastel de cada setor, resolvido pelo nome (setores novos caem no padrão).
+const SETOR_VISUAL: [RegExp, string, string][] = [
+  [/ANIMA/, "sparkles", "bg-amber-50 text-amber-600"],
+  [/MARIANO/, "heart", "bg-sky-50 text-sky-600"],
+  [/CAPELA/, "cross", "bg-indigo-50 text-indigo-600"],
+  [/PREGADOR|CONDU/, "mic", "bg-rose-50 text-rose-600"],
+  [/COORDENADORES/, "crown", "bg-yellow-50 text-yellow-700"],
+  [/COZINHA/, "utensils", "bg-orange-50 text-orange-600"],
+  [/ESPIRITUAL/, "book", "bg-violet-50 text-violet-600"],
+  [/EVANGELIZ/, "megaphone", "bg-emerald-50 text-emerald-600"],
+  [/FARM/, "pill", "bg-teal-50 text-teal-600"],
+  [/LIGA/, "link", "bg-cyan-50 text-cyan-600"],
+  [/L[ÍI]DERES/, "star", "bg-fuchsia-50 text-fuchsia-600"],
+  [/MANUTEN/, "wrench", "bg-stone-100 text-stone-600"],
+  [/M[ÚU]SICA/, "music", "bg-pink-50 text-pink-600"],
+  [/SECRETARIA/, "clipboard", "bg-blue-50 text-blue-600"],
+  [/TEATRO/, "masks", "bg-purple-50 text-purple-600"],
+  [/TROPA/, "shield", "bg-slate-100 text-slate-600"],
+];
+
+export function setorVisual(nome: string): { icone: string; cor: string } {
+  const n = nome.toUpperCase();
+  const hit = SETOR_VISUAL.find(([re]) => re.test(n));
+  return hit ? { icone: hit[1], cor: hit[2] } : { icone: "users", cor: "bg-slate-100 text-slate-600" };
 }

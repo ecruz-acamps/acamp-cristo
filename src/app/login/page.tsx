@@ -15,15 +15,29 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
   const h = await headers();
   const semCookie = process.env.COOKIE_INSEGURO !== "1" && h.get("x-forwarded-proto") !== "https"
     && !/^(localhost|127\.0\.0\.1|\[::1\])(:|$)/.test(h.get("host") ?? "");
-  return (<main className="entrada"><div><Faixa /><div className="conteudo">
-    <h1>Acamp Cristo</h1>
-    <p className="lema">Movimento Campista</p>
-    {semCookie && <p className="erro">O login não vai funcionar neste endereço sem HTTPS. No servidor, rode <code>./instalar.sh --rede</code>.</p>}
-    <form className="col" action={acao}>
-      <input name="email" type="email" placeholder="E-mail" autoComplete="username" required />
-      <input name="senha" type="password" placeholder="Senha" autoComplete="current-password" required />
-      <button>Entrar</button>
-    </form>
-    {erro && <p className="erro">Não foi possível entrar. Confira os dados ou aguarde 15 minutos.</p>}
-  </div></div></main>);
+  return (
+    <main data-tela className="min-h-screen flex items-center justify-center p-4 bg-ink relative overflow-hidden">
+      <svg aria-hidden viewBox="0 0 400 400" className="absolute w-[600px] h-[600px] opacity-[0.08] pointer-events-none">
+        {Array.from({ length: 24 }, (_, i) => {
+          const g = (i / 24) * Math.PI * 2;
+          return <line key={i} x1="200" y1="200" x2={(200 + Math.cos(g) * 190).toFixed(2)} y2={(200 + Math.sin(g) * 190).toFixed(2)} stroke="var(--brass-bright)" strokeWidth="1.5" />;
+        })}
+        <circle cx="200" cy="200" r="60" fill="none" stroke="var(--brass-bright)" strokeWidth="2" />
+      </svg>
+      <form action={acao} className="relative bg-card rounded-lg shadow-2xl p-8 pt-9 w-full max-w-sm space-y-5 border border-line overflow-hidden">
+        <Faixa className="absolute inset-x-0 top-0 !h-1.5" />
+        <div className="text-center">
+          <h1 className="font-display text-3xl text-ink">Acamp Cristo</h1>
+          <p className="text-xs uppercase tracking-[0.25em] text-sky mt-1">Movimento Campista</p>
+        </div>
+        {semCookie && <p className="text-signal text-sm">O login não vai funcionar neste endereço sem HTTPS. No servidor, rode <code>./instalar.sh --rede</code>.</p>}
+        <div className="space-y-3">
+          <input name="email" type="email" required placeholder="E-mail" autoComplete="username" className="input" />
+          <input name="senha" type="password" required placeholder="Senha" autoComplete="current-password" className="input" />
+        </div>
+        {erro && <p className="text-signal text-sm">Não foi possível entrar. Confira os dados ou aguarde 15 minutos.</p>}
+        <button className="btn-primary w-full py-2.5">Entrar</button>
+      </form>
+    </main>
+  );
 }

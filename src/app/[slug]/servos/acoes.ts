@@ -1,5 +1,6 @@
 "use server";
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { exigirAcesso } from "@/lib/auth";
 import { noContexto } from "@/lib/db";
 import { pode } from "@/lib/permissoes.mjs";
@@ -70,4 +71,39 @@ export async function acao(slug: string, edicaoId: string, dados: FormData) {
   }
   if (!ok && !volta.size) volta.set("erro", "1");
   redirect(`/${slug}/servos/${edicaoId}${ok ? "" : `?${volta}`}`);
+}
+
+/** Alteração de um campo direto na lista (salva ao mudar). Devolve a mensagem quando o banco recusa. */
+export async function inline(slug: string, edicaoId: string, servoId: string, campo: "funcao" | "cerco" | "pago" | "resposta" | "retirar", valor: string, motivo = ""): Promise<{ error?: string }> {
+  const { contaId, acampamento, permissoes } = await exigirAcesso(slug, PERMS);
+  const editar = pode(permissoes, "quadrante.editar"), a = acampamento.id;
+  if (!editar && campo !== "resposta") return { error: "Sem permissão." };
+  try {
+    const feito = await noContexto(contaId, a, async (tx) => {
+      let n = 0;
+      if (campo === "funcao") n = (await tx`update app.servo set funcao = ${valor} where id = ${servoId} and edicao_id = ${edicaoId}`).count;
+      else if (campo === "cerco") n = (await tx`update app.servo set cerco_hora = ${valor === "" ? null : Number(valor)},
+        cerco_em = ${valor === "" ? null : new Date()} where id = ${servoId} and edicao_id = ${edicaoId}`).count;
+      else if (campo === "pago") n = (await tx`insert into app.servo_pagamento (servo_id, acampamento_id, pago)
+        select s.id, s.acampamento_id, ${valor === "sim"} from app.servo s join app.edicao e on e.id = s.edicao_id
+        where s.id = ${servoId} and s.edicao_id = ${edicaoId} and e.encerrada_em is null
+        on conflict (servo_id) do update set pago = excluded.pago`).count;
+      else if (campo === "retirar") n = (await tx`delete from app.servo where id = ${servoId} and edicao_id = ${edicaoId}`).count;
+      else {
+        const status = valor === "SIM" || valor === "AGUARDANDO" ? "ATIVO" : valor;
+        if (status !== "ATIVO" && !motivo.trim()) return false;
+        n = (await tx`update app.servo set status = ${status}, confirmado = ${valor === "SIM"},
+          motivo = ${status === "ATIVO" ? null : motivo.trim().slice(0, 200)} where id = ${servoId} and edicao_id = ${edicaoId}`).count;
+      }
+      if (n) await tx`insert into app.auditoria (acampamento_id, conta_id, acao, detalhe)
+        values (${a}, ${contaId}, ${"servo." + campo}, ${tx.json({ edicao: edicaoId, servo: servoId })})`;
+      return n > 0;
+    });
+    if (!feito) return { error: "Não salvou." };
+  } catch (e) {
+    const m = e instanceof Error ? e.message : "";
+    return { error: m.startsWith("REGRA: ") ? m.slice(7) : "Não salvou." };
+  }
+  revalidatePath(`/${slug}/servos/${edicaoId}`);
+  return {};
 }

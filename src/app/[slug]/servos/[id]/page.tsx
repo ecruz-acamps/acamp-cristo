@@ -4,9 +4,16 @@ import { exigirAcesso } from "@/lib/auth";
 import { noContexto } from "@/lib/db";
 import { pode } from "@/lib/permissoes.mjs";
 import { acao } from "../acoes";
+import { Icon } from "../../../icones";
+import { Adicionar, Escolha, Respostas, SetorCard } from "./controles";
 
 const FUNCOES = ["COORDENADOR", "AUXILIAR", "APOIO", "INTEGRANTE"];
-const CAMISETAS = ["PP", "P", "M", "G", "GG", "X1", "X2", "X3", "XG", "X4"];
+const HORAS: [string, string][] = [["", "—"], ...Array.from({ length: 24 }, (_, h) => [String(h), `${String(h).padStart(2, "0")}:00 - ${String((h + 1) % 24).padStart(2, "0")}:00`] as [string, string])];
+const COLUNAS = "@4xl:grid-cols-[minmax(0,1.7fr)_8.5rem_9.5rem_5.5rem_18rem]";
+
+function Campo({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
+  return (<div className="min-w-0"><span className="mb-1 block text-[0.65rem] font-medium uppercase tracking-wider text-[#8a92a8] @4xl:hidden">{rotulo}</span>{children}</div>);
+}
 
 export default async function Quadrante({ params, searchParams }: {
   params: Promise<{ slug: string; id: string }>; searchParams: Promise<Record<string, string | undefined>>;
@@ -23,10 +30,11 @@ export default async function Quadrante({ params, searchParams }: {
     return {
       e,
       setores: await tx`select id, nome from app.setor order by ordem, nome`,
-      servos: await tx`select s.id, s.setor_id, s.funcao, s.status, s.confirmado, s.motivo, p.nome, p.celular, p.camiseta,
+      servos: await tx`select s.id, s.setor_id, s.funcao, s.status, s.confirmado, s.motivo, p.id as pessoa_id, p.nome, p.celular, p.camiseta, s.cerco_hora, coalesce(g.pago, false) as pago,
+          (select count(*)::int from app.servo x where x.pessoa_id = p.id) as missoes,
           case when q.setor_id = s.setor_id and q.vezes >= 2 then q.vezes end as repetido,
           case when s.status = 'ATIVO' and ${!e.encerrada_em} then (select string_agg(i.texto, ' ') from app.impedimentos(p.id, s.edicao_id) i) end as impedimento
-        from app.servo s join app.pessoa p on p.id = s.pessoa_id left join app.setor_seguido() q on q.pessoa_id = p.id
+        from app.servo s join app.pessoa p on p.id = s.pessoa_id left join app.setor_seguido() q on q.pessoa_id = p.id left join app.servo_pagamento g on g.servo_id = s.id
         where s.edicao_id = ${id}
         order by array_position(array['COORDENADOR','AUXILIAR','APOIO','INTEGRANTE'], s.funcao), p.nome`,
       pessoas: podeEditar ? await tx`select p.id::text, p.nome || coalesce(' (' || q.vezes || 'x seguidas em ' || q.setor || ')', '') as nome from app.pessoa p
@@ -41,61 +49,94 @@ export default async function Quadrante({ params, searchParams }: {
   const aberta = !d.e.encerrada_em, editar = podeEditar && aberta;
   const marcar = aberta && (podeEditar || pode(permissoes, "quadrante.setor"));
   const enviar = acao.bind(null, slug, id);
-  const Oculto = ({ tipo, servo }: { tipo: string; servo: string }) => (<><input type="hidden" name="acao" value={tipo} /><input type="hidden" name="id" value={servo} /></>);
-  const opcoesSetor = d.setores.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>);
+  const q = String(busca.q ?? "").trim().slice(0, 100), filtro = busca.setor ?? "";
+  const chave = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
   const ativos = d.servos.filter((s) => s.status === "ATIVO");
-  return (<>
-    <p><Link href={`/${slug}/servos`}>← Edições</Link></p>
-    <h1>{d.e.numero}º {d.e.rotulo}</h1>
-    {(podeEditar || pode(permissoes, "quadrante.ver")) && <p><Link href={`/${slug}/formacao/${id}`}>Formações e pagamentos</Link> · <Link href={`/${slug}/escala/${id}`}>Cerco de Jericó</Link> · <Link href={`/${slug}/inscricoes/${id}`}>Inscrição de servos</Link> · <Link href={`/${slug}/evangelizacao/${id}`}>Evangelização</Link></p>}
-    <p>{ativos.length} servos ativos · {ativos.filter((s) => s.confirmado).length} confirmados{!aberta && " · encerrada"}</p>
-    <p><small>Camisetas: {CAMISETAS.map((c) => [c, ativos.filter((s) => s.camiseta === c).length] as const).filter(([, n]) => n).map(([c, n]) => `${c}: ${n}`).join(" · ") || "nenhuma informada"}</small></p>
-    {erro && <p className="erro">Não foi possível aplicar. Recusa e desistência exigem o motivo; cada pessoa serve em um só setor.</p>}
-    {regra && (<div className="erro"><p>{regra}</p>
+  const fora = d.servos.filter((s) => s.status !== "ATIVO");
+  const pessoas = d.pessoas.map((p) => ({ id: p.id as string, nome: p.nome as string }));
+  return (<div data-tela className="mx-auto w-full max-w-6xl">
+    <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+      <div>
+        <h1 className="font-display text-3xl font-semibold tracking-tight text-ink">Quadrante de Servos</h1>
+        <p className="mt-1 text-sm text-[#697089]">Organize os servos da missão por setor · {d.e.numero}º {d.e.rotulo}{!aberta && " (encerrada)"}</p>
+      </div>
+      <Link href={`/${slug}/pessoas`} className="qd-btn qd-btn-cta px-4 py-2.5"><Icon name="plus" className="h-4 w-4" />Novo servo</Link>
+    </div>
+    <div className="qd-surface mb-6 flex flex-wrap items-center justify-between gap-4 p-3 sm:p-4">
+      <form className="flex w-full flex-wrap gap-2.5 lg:w-auto lg:flex-1">
+        <div className="relative w-full sm:w-auto sm:min-w-64 sm:flex-1 sm:max-w-sm">
+          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#9aa1b5]"><Icon name="search" className="h-4 w-4" /></span>
+          <input name="q" defaultValue={q} placeholder="Buscar por nome do servo..." className="qd-field !pl-9" />
+        </div>
+        <select name="setor" defaultValue={filtro} className="qd-field sm:!w-auto sm:min-w-52">
+          <option value="">Todos os setores</option>
+          {d.setores.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}
+        </select>
+        <button className="qd-btn cursor-pointer bg-ink px-5 py-2.5 text-white">Filtrar</button>
+      </form>
+      <div className="flex items-center gap-3 sm:border-l sm:border-[#eef0f5] sm:pl-5">
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#eef1f8] text-ink"><Icon name="users" className="h-5 w-5" /></span>
+        <div className="leading-tight">
+          <div className="text-sm font-semibold text-ink"><span className="font-mono text-lg">{ativos.length}</span> {ativos.length === 1 ? "servo cadastrado" : "servos cadastrados"}</div>
+          <div className="text-xs text-[#8a92a8]">Total em todos os setores</div>
+        </div>
+      </div>
+    </div>
+    {erro && <p className="mb-4 rounded-xl bg-[#f7e6e3] px-4 py-3 text-sm text-signal">Não foi possível aplicar. Cada pessoa serve em um só setor.</p>}
+    {regra && (<div className="mb-4 rounded-xl bg-[#f7e6e3] px-4 py-3 text-sm text-signal"><p>{regra}</p>
       {pode(permissoes, "*") && busca.acao && (busca.pessoa || busca.id) && (
-        <form action={enviar}>
+        <form action={enviar} className="mt-2 flex flex-wrap gap-2">
           {["acao", "pessoa", "id", "setor", "funcao", "resposta"].map((k) => busca[k] ? <input key={k} type="hidden" name={k} value={busca[k]} /> : null)}
-          <input name="autorizou" required minLength={3} maxLength={150} placeholder="Quem autorizou" /> <button>Liberar e aplicar</button>
-          <br /><small>A liberação vale para geladeira e liderança anterior; neocampista não pode ser liberado.</small></form>)}</div>)}
-    {d.setores.map((setor) => {
-      const lista = d.servos.filter((s) => s.setor_id === setor.id);
-      if (!lista.length) return null;
-      return (<section key={setor.id}>
-        <h2>{setor.nome} ({lista.filter((s) => s.status === "ATIVO").length})</h2>
-        {lista.map((s) => (
-          <details key={s.id}>
-            <summary>{s.nome} · {s.funcao.toLowerCase()} · {s.status !== "ATIVO" ? s.status.toLowerCase() : s.confirmado ? "confirmado" : "a chamar"}{s.camiseta ? ` · ${s.camiseta}` : ""}{s.impedimento ? <span className="erro"> · impedimento</span> : null}{s.repetido ? <span className="erro"> · {s.repetido}x seguidas neste setor</span> : null}</summary>
-            {s.impedimento && <p className="erro">{s.impedimento}</p>}
-            <p>{s.celular ?? "sem telefone"}{s.motivo ? ` · motivo: ${s.motivo}` : ""}</p>
-            {marcar && (<>
-              <form action={enviar}><Oculto tipo="resposta" servo={s.id} />
-                <select name="resposta" defaultValue={s.status !== "ATIVO" ? s.status : s.confirmado ? "SIM" : "AGUARDANDO"}>
-                  <option value="AGUARDANDO">A chamar</option><option value="SIM">Disse sim</option><option value="RECUSOU">Disse não</option><option value="DESISTIU">Desistiu</option></select>{" "}
-                <input name="motivo" placeholder="Motivo (não / desistiu)" /> <button>Salvar resposta</button></form>
-              <form action={enviar}><Oculto tipo="camiseta" servo={s.id} />
-                <select name="camiseta" defaultValue={s.camiseta ?? ""}><option value="">Camiseta</option>{CAMISETAS.map((c) => <option key={c}>{c}</option>)}</select>{" "}
-                <button>Salvar camiseta</button></form>
-            </>)}
-            {editar && (<>
-              <form action={enviar}><Oculto tipo="cargo" servo={s.id} />
-                <select name="setor" defaultValue={s.setor_id}>{opcoesSetor}</select>{" "}
-                <select name="funcao" defaultValue={s.funcao}>{FUNCOES.map((f) => <option key={f}>{f}</option>)}</select> <button>Mudar</button></form>
-              <form action={enviar}><Oculto tipo="retirar" servo={s.id} /><button>Retirar do quadrante</button></form>
-            </>)}
-          </details>
-        ))}
-      </section>);
+          <input name="autorizou" required minLength={3} maxLength={150} placeholder="Quem autorizou" className="input !w-64" /><button className="qd-btn qd-btn-ghost">Liberar e aplicar</button>
+          <p className="w-full text-xs">A liberação vale para geladeira e liderança anterior; neocampista não pode ser liberado.</p></form>)}</div>)}
+    {d.setores.filter((setor) => !filtro || setor.id === filtro).map((setor) => {
+      const lista = ativos.filter((s) => s.setor_id === setor.id && (!q || chave(s.nome).includes(chave(q))));
+      if (q && !lista.length) return null;
+      const incluir = editar && <Adicionar setor={setor.nome} setorId={setor.id} enviar={enviar} pessoas={pessoas} />;
+      return (<SetorCard key={`${setor.id}-${!!(filtro || q)}`} titulo={setor.nome} quantidade={lista.length} iniciarAberto={!!(filtro || q)} acao={incluir}>
+        {!lista.length ? (
+          <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#f3f5fb] text-[#8a92a8]"><Icon name="inbox" className="h-6 w-6" /></span>
+            <p className="text-sm text-[#697089]">Este setor ainda não possui servos.</p>
+          </div>
+        ) : (
+          <div className="@container">
+            <div className={`hidden border-b border-[#eef0f5] bg-[#fafbfd] px-4 py-2 text-[0.68rem] font-medium uppercase tracking-wider text-[#8a92a8] @4xl:grid @4xl:gap-x-4 ${COLUNAS}`}>
+              <span>Nome</span><span>Função</span><span>Cerco</span><span>Pago</span><span className="text-right">Ações</span>
+            </div>
+            <div className="divide-y divide-[#eef0f5]">
+              {lista.map((s) => {
+                const onde = { slug, edicao: id, servo: s.id as string };
+                const fone = String(s.celular ?? "").replace(/\D/g, "");
+                return (
+                  <div key={s.id} data-nome={s.nome} className={`grid grid-cols-2 gap-x-3 gap-y-3 px-4 py-4 transition-colors hover:bg-[#fafbfd] @4xl:items-center @4xl:gap-x-4 @4xl:gap-y-0 @4xl:py-2.5 ${COLUNAS}`}>
+                    <div className="col-span-2 flex min-w-0 items-center gap-3 @4xl:col-span-1">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#eef1f8] text-sm font-semibold text-ink">{s.nome.charAt(0).toUpperCase()}</span>
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="truncate text-sm font-medium text-ink">{s.nome}</span>
+                        {fone && <a href={`https://wa.me/${fone.length <= 11 ? "55" : ""}${fone}`} target="_blank" rel="noopener noreferrer" title="Abrir conversa no WhatsApp" className="whitespace-nowrap font-mono text-[0.7rem] text-sky hover:underline">{s.celular}</a>}
+                        {s.missoes <= 1
+                          ? <span className="whitespace-nowrap rounded-full bg-[#e6f2ea] px-2 py-0.5 font-mono text-[0.65rem] font-medium text-[#2f6b45]">1 servir</span>
+                          : <span className="whitespace-nowrap rounded-full bg-[#faf3e0] px-2 py-0.5 font-mono text-[0.65rem] font-medium text-[#8a6616]">{s.missoes}ª missão</span>}
+                        {s.impedimento && <span title={s.impedimento} className="whitespace-nowrap rounded-full bg-red-100 px-2 py-0.5 text-[0.65rem] font-semibold text-red-800">⛔ impedimento</span>}
+                        {s.repetido && <span className="whitespace-nowrap rounded-full bg-sky-100 px-2 py-0.5 text-[0.65rem] font-semibold text-sky-900">{s.repetido}x neste setor</span>}
+                      </div>
+                    </div>
+                    <Campo rotulo="Função"><Escolha onde={onde} campo="funcao" valorInicial={s.funcao} desativado={!editar} opcoes={FUNCOES.map((f) => [f, f])} /></Campo>
+                    <Campo rotulo="Cerco"><Escolha onde={onde} campo="cerco" valorInicial={String(s.cerco_hora ?? "")} desativado={!editar} opcoes={HORAS} /></Campo>
+                    <Campo rotulo="Pago"><Escolha onde={onde} campo="pago" valorInicial={s.pago ? "sim" : "nao"} desativado={!editar} opcoes={[["sim", "Sim"], ["nao", "Não"]]} /></Campo>
+                    <div className="col-span-2 flex min-w-0 flex-wrap items-center justify-end gap-1 border-t border-[#eef0f5] pt-3 @4xl:col-span-1 @4xl:border-0 @4xl:pt-0">
+                      {marcar && <Respostas onde={onde} confirmado={s.confirmado} nome={s.nome} editar={editar} />}
+                    </div>
+                  </div>);
+              })}
+            </div>
+          </div>
+        )}
+      </SetorCard>);
     })}
-    {!d.servos.length && <p>Nenhum servo para mostrar.</p>}
-    {editar && (<>
-      <h2>Adicionar servo</h2>
-      <p><Link href={`/${slug}/pessoas`}>Cadastrar com telefone e outros dados</Link></p>
-      <form className="col" action={enviar}><input type="hidden" name="acao" value="incluir" />
-        <label>Pessoa já cadastrada<select name="pessoa"><option value="">— nova pessoa —</option>{d.pessoas.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></label>
-        <label>Ou nome da nova pessoa<input name="nome" maxLength={200} /></label>
-        <label>Setor<select name="setor">{opcoesSetor}</select></label>
-        <label>Função<select name="funcao" defaultValue="INTEGRANTE">{FUNCOES.map((f) => <option key={f}>{f}</option>)}</select></label>
-        <button>Adicionar</button></form>
-    </>)}
-  </>);
+    {fora.length > 0 && (<div className="card mt-6 px-4 py-3"><p className="text-sm font-medium text-ink">Disseram não ou desistiram ({fora.length})</p>
+      <ul className="mt-2 space-y-1 text-sm">{fora.map((s) => <li key={s.id} className="flex flex-wrap items-center gap-2"><span>{s.nome} · {s.status === "RECUSOU" ? "disse não" : "desistiu"}{s.motivo ? `: ${s.motivo}` : ""}</span>
+        {marcar && <Respostas onde={{ slug, edicao: id, servo: s.id }} confirmado={false} nome={s.nome} editar={editar} />}</li>)}</ul></div>)}
+  </div>);
 }
