@@ -6,9 +6,8 @@ Sistema único e multi-tenant para gerenciar acampamentos.
 |---|---|---|
 | 1 | Fundação: acampamentos, login, perfis, auditoria, isolamento | pronta (primeira versão) |
 | 2 | Pré-fichas | primeira versão: formulário público (`/<acampamento>/inscricao`), fila, status, recusas e histórico |
-| 3 | Núcleos | primeira versão: áreas e responsáveis; falta a ficha online |
-| 4 | Quadrante | primeira versão: servos, formações, pagamentos, Cerco e tribos |
-| 5 | Estatuto (opcional por acampamento) | a fazer |
+| 3 | Núcleos | primeira versão: áreas e responsáveis, ficha do neocampista em papel e online |
+| 4 | Quadrante | primeira versão: servos e inscrição, formações, pagamentos, Cerco, tribos, evangelização e relatórios |
 
 ## Instalar (Linux com Docker)
 
