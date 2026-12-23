@@ -19,7 +19,7 @@ export async function salvar(slug: string, edicaoId: string, fichaId: string | n
   } catch (e) {
     const m = e instanceof Error ? e.message : "";
     const volta = { vez: anterior.vez + 1, valores: entrada };
-    if (m.startsWith("campo:existe:")) return { ...volta, existe: m.split(":")[2], erro: "Já há alguém com esse nome na fila. Use a ficha dessa pessoa ou marque que é outra." };
+    if (m.startsWith("campo:existe:")) return { ...volta, existe: m.split(":")[2], erro: "Já há alguém com esse nome ou CPF na fila. Use a ficha dessa pessoa ou marque que é outra." };
     if (m === "campo:numero-em-uso") return { ...volta, erro: "Esse número de ficha já está em uso nesta edição." };
     if (m === "campo:numero-online") return { ...volta, erro: "Esta pessoa veio pela ficha online: o número é o do cartão." };
     if (m.startsWith("campo:")) return { ...volta, erro: `Confira o campo: ${m.slice(6)}.` };

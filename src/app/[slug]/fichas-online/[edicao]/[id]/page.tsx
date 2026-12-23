@@ -1,3 +1,4 @@
+import { pode } from "@/lib/permissoes.mjs";
 import { Aviso, Tabela, TD, Titulo } from "../../../../ui";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -16,12 +17,14 @@ export default async function Ficha({ params, searchParams }: {
 }) {
   const { slug, edicao, id } = await params;
   const { ok, aviso } = await searchParams;
-  const { contaId, acampamento } = await exigirAcesso(slug, ["prefichas.editar", "prefichas.nucleo"]);
+  const { contaId, acampamento, permissoes } = await exigirAcesso(slug, ["prefichas.editar", "prefichas.nucleo"]);
   if (![edicao, id].every((x) => /^[0-9a-f-]{36}$/.test(x))) notFound();
   const [f] = await noContexto(contaId, acampamento.id, async (tx) => {
     const r = await tx`select f.numero, f.contra_senha, f.status, f.dados, f.termos_aceitos, f.enviada_em, f.aprovada_em, f.motivo_devolucao,
         n.nome as nucleo, e.numero as edicao_numero, e.encerrada_em, m.rotulo,
         exists (select 1 from app.ficha_selfie s where s.ficha_id = f.id) as selfie,
+        (select x.nome_completo from app.pre_ficha x where x.modalidade = e.modalidade and x.status in ('aguardando','em_contato','confirmado')
+          and regexp_replace(coalesce(x.dados->>'cpf',''), '[^0-9]', '', 'g') = f.dados->>'cpf' limit 1) as na_fila,
         f.pago_conferido_em is not null as conferido,
         array(select c.id::text from app.comprovante c where c.ficha_id = f.id order by c.recebido_em) as comprovantes,
         exists (select 1 from app.participacao p where p.edicao_id = f.edicao_id and p.pre_ficha_id = f.pre_ficha_id) as na_edicao
@@ -56,6 +59,7 @@ export default async function Ficha({ params, searchParams }: {
       <div className="naoimprime"><Aviso erro={!!aviso}>{aviso ?? (ok ? "Salvo." : null)}</Aviso></div>
       {f.motivo_devolucao && <Aviso erro>Correção pedida: {f.motivo_devolucao}</Aviso>}
       {f.selfie && <img className="w-36 h-36 object-cover rounded-lg mb-4" src={`${base}/${id}/selfie`} alt={`Selfie da ficha ${f.numero}`} />}
+      {f.status === "ENVIADA" && pode(permissoes, "prefichas.editar") && <p className="text-sm mb-3">{f.na_fila ? `Pré-ficha encontrada pelo CPF: ${f.na_fila}.` : "Nenhuma pré-ficha na fila com este CPF."}</p>}
       {d && (<>
         <Tabela>{linhas.map(([k, v]) => <tr key={k}><th className={`${TD} text-left text-xs font-medium text-[var(--ink-soft)]/70 w-56`}>{k}</th><td className={TD}>{String(v ?? "—")}</td></tr>)}</Tabela>
         <h2 className="font-semibold text-[var(--ink)] mb-2">Termos aceitos</h2>

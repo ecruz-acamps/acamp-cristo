@@ -43,7 +43,9 @@ export async function gravar(tx, a, edicaoId, fichaId, entrada) {
   if (!e) falha("edicao");
   let id = fichaId;
   if (!id) {
-    const [igual] = await tx`select id from app.pre_ficha where lower(nome_completo) = lower(${p.nome}) and modalidade = ${e.modalidade}
+    const cpf = dados.cpf.replace(/\D/g, "");
+    const [igual] = await tx`select id from app.pre_ficha where (lower(nome_completo) = lower(${p.nome})
+      or (${cpf.length} = 11 and regexp_replace(coalesce(dados->>'cpf',''), '[^0-9]', '', 'g') = ${cpf})) and modalidade = ${e.modalidade}
       and status in ('aguardando','em_contato','confirmado') limit 1`;
     if (igual && !entrada.homonimo) falha(`existe:${igual.id}`);
     [{ id }] = await tx`insert into app.pre_ficha (acampamento_id, modalidade, nome_completo, data_nascimento, telefone, cidade, uf, dados, termos_aceitos)

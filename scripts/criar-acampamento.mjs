@@ -19,6 +19,8 @@ await sql.begin(async (tx) => {
     const [perfil] = await tx`insert into app.perfil (acampamento_id, nome, permissoes) values (${a.id}, ${n}, ${permissoes}) returning id`;
     if (n === "Administrador") await tx`insert into app.pessoa_perfil values (${a.id}, ${p.id}, ${perfil.id})`;
   }
+  // o primeiro administrador criado no servidor passa a administrar a plataforma
+  await tx`update app.conta set plataforma = true where id = ${conta} and not exists (select 1 from app.conta where plataforma)`;
 });
 await sql.end();
 console.log(`Acampamento "${nome}" criado em /${slug}`);

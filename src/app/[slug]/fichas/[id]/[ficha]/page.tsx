@@ -20,6 +20,8 @@ export default async function Ficha({ params, searchParams }: {
       from app.pre_ficha f join app.edicao e on e.id = ${id} and e.modalidade = f.modalidade
       left join app.participacao p on p.edicao_id = e.id and p.pre_ficha_id = f.id where f.id = ${ficha}`;
     return f ? { f, nucleos: await tx`select id, nome from app.nucleo order by nome`,
+      whatsapp: await tx`select c.id::text from app.comprovante c join app.ficha_online o on o.id = c.ficha_id
+        where o.edicao_id = ${id} and o.pre_ficha_id = ${ficha} order by c.recebido_em`,
       anexos: await tx`select id, nome, especie, to_char(em at time zone 'America/Sao_Paulo', 'DD/MM/YYYY') as quando from app.ficha_anexo where edicao_id = ${id} and pre_ficha_id = ${ficha} order by em` } : null;
   });
   if (!d) notFound();
@@ -42,6 +44,7 @@ export default async function Ficha({ params, searchParams }: {
           <h2 className="font-semibold text-[var(--ink)]">Ficha preenchida e comprovante (foto ou PDF)</h2>
           <p className="text-xs text-[var(--ink-soft)]/70">Pagamento por PIX só fica marcado como pago com o comprovante anexado. Envie o comprovante e depois marque o pago.</p>
           {anexo && <Aviso erro={anexo !== "ok"}>{anexo === "ok" ? "Salvo." : anexo === "grande" ? "Arquivo acima de 8 MB." : anexo === "tipo" ? "Envie um PDF, JPG ou PNG." : "Não foi possível salvar."}</Aviso>}
+          {d.whatsapp.map((c, i) => <p key={c.id}><a className="btn-link" href={`/${slug}/comprovantes/${c.id}`} target="_blank" rel="noopener">Comprovante {i + 1} recebido pelo WhatsApp</a></p>)}
           <ul className="space-y-1">{d.anexos.map((a) => (<li key={a.id} className="flex flex-wrap items-center gap-3">
             <a href={`/${slug}/fichas/${id}/${ficha}/anexo?a=${a.id}`} className="btn-link">{a.nome}</a>{a.especie === "comprovante" && <span className="text-xs font-semibold">comprovante do PIX</span>}<span className="text-xs text-[var(--ink-soft)]/60">{a.quando}</span>
             {editar && <form method="post" encType="multipart/form-data" action={`/${slug}/fichas/${id}/${ficha}/anexo`}><input type="hidden" name="remover" value={a.id} /><button className="btn-danger-link text-xs">Remover</button></form>}</li>))}</ul>

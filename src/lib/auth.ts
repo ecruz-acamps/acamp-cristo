@@ -70,6 +70,11 @@ export async function meusAcampamentos(contaId: string) {
   return noContexto(contaId, "", (tx) => tx<{ id: string; slug: string; nome: string }[]>`select * from app.meus_acampamentos()`);
 }
 
+export async function souPlataforma(contaId: string) {
+  const [r] = await noContexto(contaId, "", (tx) => tx`select app.sou_plataforma() as sim`);
+  return r.sim as boolean;
+}
+
 /** Confere sessão, vínculo com o acampamento e (opcional) permissão. Usar em TODA página e ação. */
 export async function exigirAcesso(slug: string, permissao?: string | string[]) {
   const contaId = await exigirConta();

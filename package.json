@@ -8,6 +8,7 @@
     "start": "next start -p 4005",
     "typecheck": "tsc --noEmit",
     "migrar": "node scripts/migrar.mjs",
+    "plataforma": "node scripts/plataforma.mjs",
     "criar-acampamento": "node scripts/criar-acampamento.mjs",
     "importar-prefichas": "node scripts/importar-prefichas.mjs",
     "test": "node --test tests/*.test.mjs",

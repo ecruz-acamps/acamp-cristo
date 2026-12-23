@@ -136,7 +136,6 @@ neocampistas, logins, geladeira, evangelização, fotos nem inscrições de serv
 ## Ainda falta
 
 - Login em duas etapas.
-- Painel da plataforma para criar e administrar acampamentos.
 - Logo e cores próprias de cada acampamento.
 - Ordenação manual das missões.
 - Avisos por push e envio automático do link de acompanhamento.
@@ -196,3 +195,14 @@ Tudo em **Configurações → Pix e WhatsApp**, por acampamento.
 - **WhatsApp:** usa a conta da Orkesio (`suaconta.orkesio.dev`), com token e ID da inbox. Avisa a pessoa quando a ficha é aprovada ou devolvida e o núcleo quando é preenchida ou corrigida. As mensagens podem ser editadas.
 - **Comprovantes:** exige `URL_PUBLICA` com HTTPS no `.env`. Com o recebimento ligado, a foto ou o PDF enviado ao WhatsApp entra na ficha; o que não for identificado fica em **Comprovantes**, para ligar à mão. A conferência do pagamento continua sendo manual.
 - O token e o segredo do webhook ficam no banco: proteja o acesso ao servidor e às cópias dele.
+
+## Vários acampamentos
+
+Em **/plataforma** (link "Administrar acampamentos" na página inicial) o administrador da plataforma cria e renomeia acampamentos. Ele não enxerga os dados de dentro de um acampamento sem ser usuário dele. Numa instalação existente, a primeira conta criada recebe esse papel. Para dar ou tirar: `npm run plataforma -- email [--remover]`.
+
+## Ligações entre os módulos
+
+- A aprovação da ficha online acha a pré-ficha pelo CPF.
+- Pagamento conferido e comprovante do WhatsApp aparecem na ficha do neocampista.
+- Retirar o neocampista libera o cartão, sem comprovante nem pagamento da pessoa anterior.
+- A consulta de fichas por núcleo que a Governança pede a um sistema externo **não** é oferecida.
