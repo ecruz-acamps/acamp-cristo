@@ -7,7 +7,7 @@ export default async function Edicoes({ params }: { params: Promise<{ slug: stri
   const { slug } = await params;
   const { contaId, acampamento } = await exigirAcesso(slug, ["prefichas.editar", "prefichas.nucleo"]);
   const lista = await noContexto(contaId, acampamento.id, (tx) => tx`select e.id, e.numero, e.ficha_aberta, m.rotulo from app.edicao e
-    join app.modalidade m on m.valor = e.modalidade where e.encerrada_em is null order by m.ordem, e.numero desc`);
+    join app.modalidade m on m.valor = e.modalidade where e.encerrada_em is null order by e.ordem nulls first, m.ordem, e.numero desc`);
   return (
     <div data-tela className="max-w-2xl">
       <Titulo texto="Fichas online" />

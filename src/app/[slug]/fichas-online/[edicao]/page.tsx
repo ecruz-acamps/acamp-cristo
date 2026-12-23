@@ -7,6 +7,8 @@ import { noContexto } from "@/lib/db";
 import { pode } from "@/lib/permissoes.mjs";
 import { ROTULOS, formatarSenha } from "@/lib/ficha-online.mjs";
 import { acao } from "../acoes";
+import { CopiarCartao } from "../copiar";
+import { mensagemCartao } from "@/lib/cartao.mjs";
 
 export default async function Lista({ params, searchParams }: {
   params: Promise<{ slug: string; edicao: string }>; searchParams: Promise<{ ok?: string; aviso?: string }>;
@@ -19,7 +21,7 @@ export default async function Lista({ params, searchParams }: {
   const d = await noContexto(contaId, acampamento.id, async (tx) => {
     const [e] = await tx`select e.numero, e.encerrada_em, e.ficha_aberta, e.ficha_codigo, m.rotulo from app.edicao e
       join app.modalidade m on m.valor = e.modalidade where e.id = ${edicao}`;
-    return e ? { e,
+    return e ? { e, modelo: (await tx`select mensagem_cartao from app.acampamento`)[0]?.mensagem_cartao as string | null,
       nucleos: await tx`select id, nome from app.nucleo where app.ficha_pode(id) order by nome`,
       fichas: await tx`select f.id, f.numero, f.contra_senha, f.status, f.dados->>'nome' as nome, n.nome as nucleo from app.ficha_online f
         join app.nucleo n on n.id = f.nucleo_id where f.edicao_id = ${edicao} order by f.numero`,
@@ -53,7 +55,8 @@ export default async function Lista({ params, searchParams }: {
         {d.fichas.length > 0 && <> · <Link href={`${base}/cartoes`} className="btn-link">Imprimir cartões</Link></>}</p>
       <Tabela colunas={["Nº", "Contra-senha", "Nome", "Situação"]}>
         {d.fichas.map((f) => <tr key={f.id}><td className={TD}><Link href={`${base}/${f.id}`} className="btn-link">{f.numero}</Link></td>
-          <td className={`${TD} font-mono`}>{formatarSenha(f.contra_senha)}</td>
+          <td className={`${TD} font-mono`}>{formatarSenha(f.contra_senha)}
+            {f.status === "DISPONIVEL" && aberta && link && <CopiarCartao texto={mensagemCartao(d.modelo, { acampamento: acampamento.nome, missao: `${d.e.numero}º ${d.e.rotulo}`, numero: f.numero, contra_senha: formatarSenha(f.contra_senha), link })} />}</td>
           <td className={TD}>{f.nome ?? "—"}<div className="text-xs text-[var(--ink-soft)]/60">{f.nucleo}</div></td>
           <td className={`${TD} ${f.status === "ENVIADA" ? "font-bold" : ""}`}>{ROTULOS[f.status]}</td></tr>)}
         {!d.fichas.length && <tr><td colSpan={4} className={`${TD} text-[var(--ink-soft)]/60`}>{gestor ? "Nenhum cartão criado." : "Nenhum cartão para os seus núcleos."}</td></tr>}

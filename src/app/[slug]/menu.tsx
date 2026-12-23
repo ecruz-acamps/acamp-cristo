@@ -44,12 +44,12 @@ const NAV: [string, string, string, boolean, string[]][] = [
 
 export type Camp = { nome: string; usuario: string; permissoes: string[]; edicoes: { id: string; nome: string }[]; escolhida: string | null; novidades: number };
 
-export function Moldura({ slug, camp, sairAction, children }: { slug: string; camp: Camp | null; sairAction: () => Promise<void>; children: React.ReactNode }) {
+export function Moldura({ slug, camp, logo, sairAction, children }: { slug: string; camp: Camp | null; logo: string | null; sairAction: () => Promise<void>; children: React.ReactNode }) {
   const [aberto, setAberto] = useState(false);
   const [, , trechoBruto = "", id = ""] = usePathname().split("/");
   const router = useRouter();
   const [selecao, setSelecao] = useState<string | null>(null);
-  if (PUBLICAS.includes(trechoBruto)) return <div className="publica"><Faixa /><main>{children}</main></div>;
+  if (PUBLICAS.includes(trechoBruto)) return <div className="publica"><Faixa /><main>{logo && <img src={logo} alt="" className="mx-auto mb-3 h-20 w-auto" />}{children}</main></div>;
   if (!camp) return <main>{children}</main>;
 
   const atual = DENTRO[trechoBruto] ?? trechoBruto;
@@ -68,6 +68,7 @@ export function Moldura({ slug, camp, sairAction, children }: { slug: string; ca
     <>
       <Faixa />
       <div className="px-5 pb-4 pt-5">
+        {logo && <img src={logo} alt="" className="mb-3 h-14 w-auto rounded-md bg-white p-1" />}
         <div className="leading-tight">
           <p className="font-display text-lg font-semibold tracking-wide">{camp.nome}</p>
           <p className="text-[0.6rem] uppercase tracking-[0.2em] text-brass-bright">Movimento Campista</p>

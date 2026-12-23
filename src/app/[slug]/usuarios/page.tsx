@@ -19,7 +19,7 @@ export default async function Usuarios({ params, searchParams }: {
     semLogin: await tx`select id, nome from app.pessoa where conta_id is null order by nome`,
     perfis: await tx`select id, nome, permissoes from app.perfil order by nome`,
     missoes: await tx`select e.id, e.numero || 'º ' || m.rotulo as nome, e.encerrada_em from app.edicao e join app.modalidade m on m.valor = e.modalidade
-      order by (e.encerrada_em is not null), m.ordem, e.numero desc`,
+      order by (e.encerrada_em is not null), e.ordem nulls first, m.ordem, e.numero desc`,
     liberadas: await tx`select pessoa_id, edicao_id from app.pessoa_edicao`,
   }));
   const enviar = gerir.bind(null, slug);

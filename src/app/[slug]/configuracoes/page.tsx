@@ -6,9 +6,13 @@ import { adminDoServidor, situacao } from "@/lib/atualizacao";
 import { Atualizar } from "./atualizar";
 import { noContexto } from "@/lib/db";
 import { acao } from "./acoes";
+import { acaoCartao, acaoMarca } from "./marca-acoes";
+import { CARTAO_PADRAO } from "@/lib/cartao.mjs";
+import { LogoCampo } from "./logo-campo";
+import { PADRAO } from "@/lib/marca.mjs";
 
 const Tipo = ({ v }: { v: string }) => <input type="hidden" name="acao" value={v} />;
-const ABAS = [["geral", "Geral"], ["termos", "Termos"], ["perguntas", "Perguntas da inscrição"], ["modalidades", "Modalidades"], ["tribos", "Tribos"], ["setores", "Setores"], ["exportacao", "Exportação"], ["pix", "Pix e WhatsApp"]];
+const ABAS = [["geral", "Geral"], ["termos", "Termos"], ["perguntas", "Perguntas da inscrição"], ["modalidades", "Modalidades"], ["tribos", "Tribos"], ["setores", "Setores"], ["exportacao", "Exportação"], ["pix", "Pix e WhatsApp"], ["marca", "Logo e cores"]];
 const protegidos = ["LÍDERES", "EVANGELIZAÇÃO", "CONDUÇÃO/PREGADOR"];
 
 export default async function Configuracoes({ params, searchParams }: {
@@ -21,7 +25,7 @@ export default async function Configuracoes({ params, searchParams }: {
     ocultas: await tx`select id, nome from app.pessoa where ocultar_export order by nome`,
     visiveis: await tx`select id, nome from app.pessoa where not ocultar_export order by nome`,
     perguntas: await tx`select id, ordem, titulo, tipo, obrigatoria, opcoes, permite_outra, ativa from app.pergunta_servir order by ativa desc, ordem, titulo`,
-    camp: (await tx`select nome, termos, termos_ficha, recusas_para_fim, casais_exige_campista, casais_exige_senior, casais_exige_certidao, preferencia_edicoes, impressao_titulo, impressao_subtitulo, impressao_direita from app.acampamento`)[0],
+    camp: (await tx`select nome, termos, termos_ficha, recusas_para_fim, casais_exige_campista, casais_exige_senior, casais_exige_certidao, preferencia_edicoes, impressao_titulo, impressao_subtitulo, impressao_direita, mensagem_cartao, cor_principal, cor_destaque, left(md5(logo), 8) as logo_versao from app.acampamento`)[0],
     modalidades: await tx`select valor, rotulo, idade_min, idade_max, ordem, ativa, sexo, regra from app.modalidade order by ordem, rotulo`,
     tribos: await tx`select id, nome, cor, ativa from app.tribo order by nome`,
     setores: await tx`select id, nome, ordem from app.setor order by ordem, nome`,
@@ -49,6 +53,30 @@ export default async function Configuracoes({ params, searchParams }: {
       {erro && <p role="alert" className="card p-3 mb-4 text-sm text-[var(--signal)]">Não foi possível salvar. Confira os campos; nomes não podem repetir e o que já está em uso não pode ser apagado.</p>}
 
       {aba === "pix" && <PixWhatsapp slug={slug} c={await noContexto(contaId, acampamento.id, carregarPix)} aviso={avisoPix} falha={falha} />}
+      {aba === "pix" && (
+        <form className="card p-4 mt-4 grid gap-3 max-w-xl" action={acaoCartao.bind(null, slug)}>
+          <h2 className="font-medium text-[var(--ink)]">Mensagem do cartão</h2>
+          <p className={nota}>Usada nos botões Copiar e WhatsApp das fichas online. Campos: {"{acampamento} {missao} {numero} {contra_senha} {link}"}. Em branco volta ao padrão.</p>
+          <textarea name="mensagem" aria-label="Mensagem do cartão" rows={11} maxLength={3000} className="input" defaultValue={d.camp.mensagem_cartao ?? CARTAO_PADRAO} />
+          <button className={`${salvar} justify-self-start`}>Salvar mensagem</button>
+        </form>)}
+
+      {aba === "marca" && (<>
+        {falha && <p role="alert" className="card p-3 mb-4 text-sm text-[var(--signal)]">{falha}</p>}
+        <form className="card p-4 mb-4 grid gap-3 max-w-xl" action={acaoMarca.bind(null, slug)}><Tipo v="cores" />
+          <h2 className="font-medium text-[var(--ink)]">Cores</h2>
+          <label className={marca}><input type="color" name="principal" defaultValue={d.camp.cor_principal ?? PADRAO.principal} /> Principal (menu e títulos)</label>
+          <label className={marca}><input type="color" name="destaque" defaultValue={d.camp.cor_destaque ?? PADRAO.destaque} /> Destaque (botões)</label>
+          <button className={`${salvar} justify-self-start`}>Salvar cores</button>
+        </form>
+        {d.camp.cor_principal && <form className="mb-4" action={acaoMarca.bind(null, slug)}><Tipo v="padrao" /><button className={mini}>Voltar às cores padrão</button></form>}
+        <form className="card p-4 mb-4 grid gap-3 max-w-xl" action={acaoMarca.bind(null, slug)}><Tipo v="logo" />
+          <h2 className="font-medium text-[var(--ink)]">Logo</h2>
+          {d.camp.logo_versao && <img src={`/${slug}/marca/logo?v=${d.camp.logo_versao}`} alt="Logo atual" className="h-20 w-auto justify-self-start" />}
+          <LogoCampo />
+        </form>
+        {d.camp.logo_versao && <form action={acaoMarca.bind(null, slug)}><Tipo v="semlogo" /><button className={perigo}>Remover logo</button></form>}
+      </>)}
 
       {aba === "geral" && (
         <form className="card p-4 grid gap-3 max-w-xl" action={enviar}><Tipo v="geral" />

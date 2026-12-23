@@ -21,14 +21,14 @@ export default async function Painel({ params }: { params: Promise<{ slug: strin
       (select count(*)::int from app.participacao p where p.edicao_id = e.id) as campistas
     from app.edicao e join app.modalidade m on m.valor = e.modalidade
       left join app.servo s on s.edicao_id = e.id left join app.servo_pagamento g on g.servo_id = s.id
-    group by e.id, m.rotulo, m.ordem order by (e.encerrada_em is not null), m.ordem, e.numero desc`);
+    group by e.id, m.rotulo, m.ordem order by (e.encerrada_em is not null), e.ordem nulls first, m.ordem, e.numero desc`);
   // atalho do controle por núcleo: missões abertas, com o que já chegou e o que falta
   const nucleos = !pode(permissoes, "prefichas.editar") ? [] : await noContexto(contaId, acampamento.id, (tx) => tx`
     select e.id, e.numero || 'º ' || m.rotulo as nome,
       (select count(*)::int from app.participacao p where p.edicao_id = e.id)
         + (select count(*)::int from app.ficha_online f where f.edicao_id = e.id and f.status in ('ENVIADA','DEVOLVIDA')) as recebidas,
       (select count(*)::int from app.ficha_online f where f.edicao_id = e.id and f.status in ('ENVIADA','DEVOLVIDA')) as conferir
-    from app.edicao e join app.modalidade m on m.valor = e.modalidade where e.encerrada_em is null order by m.ordem, e.numero desc`);
+    from app.edicao e join app.modalidade m on m.valor = e.modalidade where e.encerrada_em is null order by e.ordem nulls first, m.ordem, e.numero desc`);
   const atalho = nucleos.length > 0 && (
     <div className="card mt-6 px-4 py-3">
       <h2 className="text-sm font-medium text-ink mb-1">Controle por núcleo</h2>

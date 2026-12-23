@@ -104,6 +104,6 @@ export async function acessoSeLogado(slug: string) {
     where pe.conta_id = ${s.conta_id}`);
   const edicoes = await noContexto(s.conta_id, acampamento.id, (tx) => tx<{ id: string; nome: string }[]>`
     select e.id, e.numero || 'º ' || m.rotulo as nome from app.edicao e join app.modalidade m on m.valor = e.modalidade
-    order by (e.encerrada_em is not null), m.ordem, e.numero desc`);
+    order by (e.encerrada_em is not null), e.ordem nulls first, m.ordem, e.numero desc`);
   return { nome: acampamento.nome, usuario: s.email as string, permissoes: linhas.map((l) => l.p as string), edicoes: [...edicoes] };
 }

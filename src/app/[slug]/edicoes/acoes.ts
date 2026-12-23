@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { exigirAcesso } from "@/lib/auth";
 import { noContexto } from "@/lib/db";
 import { definirTribo, encerrar, incluir, reabrir, retirar } from "@/lib/edicoes.mjs";
+import { moverMissao } from "@/lib/missoes.mjs";
 
 export async function criar(slug: string, dados: FormData) {
   const { contaId, acampamento } = await exigirAcesso(slug, "prefichas.editar");
@@ -33,4 +34,11 @@ export async function acao(slug: string, edicaoId: string, dados: FormData) {
     });
   } catch (e) { ok = false; trava = String(e).includes("TRAVA"); }
   redirect(`/${slug}/edicoes/${edicaoId}${ok ? "" : trava ? "?erro=trava" : "?erro=1"}`);
+}
+
+export async function mover(slug: string, dados: FormData) {
+  const { contaId, acampamento } = await exigirAcesso(slug, "prefichas.editar");
+  const id = String(dados.get("id") ?? ""), passo = Number(dados.get("passo"));
+  if (/^[0-9a-f-]{36}$/.test(id)) await noContexto(contaId, acampamento.id, (tx) => moverMissao(tx, id, passo));
+  redirect(`/${slug}/edicoes`);
 }

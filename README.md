@@ -136,11 +136,14 @@ neocampistas, logins, geladeira, evangelização, fotos nem inscrições de serv
 ## Ainda falta
 
 - Login em duas etapas.
-- Logo e cores próprias de cada acampamento.
-- Ordenação manual das missões.
 - Avisos por push e envio automático do link de acompanhamento.
 - PDF próprio da ficha online e conta do participante.
-- Modelo da mensagem do cartão (impresso ou WhatsApp).
+
+## Aparência, ordem e mensagem do cartão
+
+- Configurações → Logo e cores: logo em PNG (reduzida no navegador) e duas cores por acampamento. Cores sem contraste são recusadas.
+- Edições: as setas ↑↓ definem a ordem das missões nas listas e no seletor.
+- Configurações → Pix e WhatsApp: texto usado em "Copiar mensagem" e "WhatsApp" das fichas online.
 
 ## Testes
 
