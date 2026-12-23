@@ -3,6 +3,7 @@ import { exigirAcesso } from "@/lib/auth";
 import { noContexto } from "@/lib/db";
 import { pode } from "@/lib/permissoes.mjs";
 import { criar } from "./acoes";
+import { Aviso, Tabela, TD, Titulo } from "../../ui";
 
 export default async function Edicoes({ params, searchParams }: {
   params: Promise<{ slug: string }>; searchParams: Promise<{ erro?: string }>;
@@ -16,21 +17,33 @@ export default async function Edicoes({ params, searchParams }: {
       from app.edicao e join app.modalidade m on m.valor = e.modalidade order by m.ordem, e.numero desc`,
     modalidades: await tx`select valor, rotulo from app.modalidade order by ordem`,
   }));
-  return (<>
-    <h1>Edições e tribos</h1>
-    <table><thead><tr><th>Edição</th><th>Início</th><th>Pessoas</th><th>Situação</th></tr></thead>
-      <tbody>{edicoes.map((e) => <tr key={e.id}><td><Link href={`/${slug}/edicoes/${e.id}`}>{e.numero}º {e.rotulo}</Link></td>
-        <td>{e.inicio?.split("-").reverse().join("/")}</td><td>{e.total}</td><td>{e.encerrada_em ? "Encerrada" : "Aberta"}</td></tr>)}</tbody></table>
-    {pode(permissoes, "prefichas.editar") && (<>
-      <h2>Nova edição</h2>
-      <form className="col" action={criar.bind(null, slug)}>
-        <label>Modalidade<select name="modalidade">{modalidades.map((m) => <option key={m.valor} value={m.valor}>{m.rotulo}</option>)}</select></label>
-        <label>Número<input name="numero" type="number" min={1} required /></label>
-        <label>Início<input name="inicio" type="date" /></label>
-        <label>Fim<input name="fim" type="date" /></label>
-        <button>Criar</button>
-        {erro && <span className="erro">Não foi possível criar. Esse número já existe nesta modalidade?</span>}
-      </form>
-    </>)}
-  </>);
+  const rotulo = "block text-sm font-medium";
+  return (
+    <div data-tela className="max-w-4xl">
+      <Titulo texto="Edições (missões)" sub="Cada edição tem o próprio quadrante, fichas e tribos." />
+      {erro && <Aviso erro>Não foi possível criar. Esse número já existe nesta modalidade?</Aviso>}
+      <Tabela colunas={["Edição", "Início", "Pessoas", "Situação"]}>
+        {edicoes.map((e) => (
+          <tr key={e.id}>
+            <td className={TD}><Link href={`/${slug}/edicoes/${e.id}`} className="font-medium hover:underline">{e.numero}º {e.rotulo}</Link></td>
+            <td className={TD}>{e.inicio?.split("-").reverse().join("/") ?? "—"}</td>
+            <td className={`${TD} font-mono`}>{e.total}</td>
+            <td className={TD}><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${e.encerrada_em ? "bg-gray-200 text-gray-700" : "bg-green-100 text-green-800"}`}>{e.encerrada_em ? "Encerrada" : "Aberta"}</span></td>
+          </tr>
+        ))}
+      </Tabela>
+      {pode(permissoes, "prefichas.editar") && (
+        <div className="card p-4">
+          <h2 className="font-medium text-[var(--ink)] mb-3">Nova edição</h2>
+          <form className="grid gap-3 sm:grid-cols-4" action={criar.bind(null, slug)}>
+            <label className={rotulo}>Modalidade<select name="modalidade" className="input mt-1">{modalidades.map((m) => <option key={m.valor} value={m.valor}>{m.rotulo}</option>)}</select></label>
+            <label className={rotulo}>Número<input name="numero" type="number" min={1} required className="input mt-1" /></label>
+            <label className={rotulo}>Início<input name="inicio" type="date" className="input mt-1" /></label>
+            <label className={rotulo}>Fim<input name="fim" type="date" className="input mt-1" /></label>
+            <button className="btn-primary px-4 py-2 text-sm justify-self-start">Criar</button>
+          </form>
+        </div>
+      )}
+    </div>
+  );
 }

@@ -5,6 +5,7 @@ import { noContexto } from "@/lib/db";
 import { resumo } from "@/lib/pagamentos.mjs";
 import { camisetas, cidades } from "@/lib/relatorios.mjs";
 import { Imprimir } from "../../fichas-online/imprimir";
+import { Tabela, TD, Titulo } from "../../../ui";
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const linha = (l: (string | null)[]) => camisetas(l).map(([t, n]) => `${t}: ${n}`).join(" · ") || "—";
@@ -34,26 +35,32 @@ export default async function Relatorio({ params }: { params: Promise<{ slug: st
   const geral = resumo(pag, d.e as unknown as Parameters<typeof resumo>[1]);
   const pagantes = d.campistas.filter((c) => c.pago && c.forma !== "ISENTO" && c.forma !== "PAGO OUTRA MISSAO");
   const recCampistas = pagantes.length * Number(d.e.valor_campista);
-  return (<>
-    <p className="naoimprime"><Link href={`/${slug}/relatorios`}>← Relatórios</Link></p>
-    <h1>Relatório · {d.e.numero}º {d.e.rotulo}</h1>
-    <p className="naoimprime"><Imprimir /></p>
-    <h2>Camisetas</h2>
-    <p><strong>Total geral:</strong> {linha([...d.servos, ...d.campistas].map((x) => x.camiseta))}</p>
-    <p><strong>Servos ({d.servos.length}):</strong> {linha(d.servos.map((x) => x.camiseta))}</p>
-    <p><strong>Campistas ({d.campistas.length}):</strong> {linha(d.campistas.map((x) => x.camiseta))}</p>
-    <ul>{tribos.map((t) => <li key={t}>{t}: {linha(d.campistas.filter((c) => (c.tribo ?? "sem tribo") === t).map((c) => c.camiseta))}</li>)}</ul>
-    <h2>Financeiro</h2>
-    <p>Total arrecadado: <strong>{brl(geral.arrecadado + recCampistas)}</strong> (servos {brl(geral.arrecadado)}, campistas {brl(recCampistas)}).</p>
-    <p>Campistas: {pagantes.length} pagaram, {d.campistas.filter((c) => !c.pago).length} sem pagamento.</p>
-    {Object.keys(geral.porForma).length > 0 && <p>Servos por forma: {Object.entries(geral.porForma).map(([f, v]) => `${f}: ${brl(v)}`).join(" · ")}</p>}
-    <table><thead><tr><th>Setor</th><th>Pagaram</th><th>Devem</th><th>Arrecadado</th><th>Esperado</th></tr></thead><tbody>
-      {setores.map((s) => { const r = resumo(pag.filter((x) => x.setor === s), d.e as unknown as Parameters<typeof resumo>[1]);
-        return <tr key={s}><td>{s}</td><td>{r.pagaram}</td><td>{r.devem}</td><td>{brl(r.arrecadado)}</td><td>{brl(r.esperado)}</td></tr>; })}
-    </tbody></table>
-    <h2>Cidades</h2>
-    <table><thead><tr><th>Cidade</th><th>Campistas</th><th>Servos</th></tr></thead><tbody>
-      {cidades(d.campistas.map((c) => c.cidade), d.servos.map((s) => s.cidade)).map((c) => <tr key={c.nome}><td>{c.nome}</td><td>{c.campistas}</td><td>{c.servos}</td></tr>)}
-    </tbody></table>
-  </>);
+  return (
+    <div data-tela className="max-w-4xl">
+      <Titulo texto="Relatório da edição" sub={`${d.e.numero}º ${d.e.rotulo}`}>
+        <Link href={`/${slug}/relatorios`} className="qd-btn qd-btn-ghost text-sm">← Relatórios</Link>
+        <Imprimir classe="btn-primary px-4 py-2 text-sm" />
+      </Titulo>
+      <div className="card p-4 mb-6 text-sm space-y-1">
+        <h2 className="font-bold mb-2">Camisetas</h2>
+        <p><strong>Total geral:</strong> {linha([...d.servos, ...d.campistas].map((x) => x.camiseta))}</p>
+        <p><strong>Servos ({d.servos.length}):</strong> {linha(d.servos.map((x) => x.camiseta))}</p>
+        <p><strong>Campistas ({d.campistas.length}):</strong> {linha(d.campistas.map((x) => x.camiseta))}</p>
+        <ul className="pt-2 text-[var(--ink-soft)]">{tribos.map((t) => <li key={t}>{t}: {linha(d.campistas.filter((c) => (c.tribo ?? "sem tribo") === t).map((c) => c.camiseta))}</li>)}</ul>
+      </div>
+      <div className="card p-4 mb-4 text-sm space-y-1">
+        <h2 className="font-bold mb-2">Financeiro</h2>
+        <p>Total arrecadado: <strong>{brl(geral.arrecadado + recCampistas)}</strong> (servos {brl(geral.arrecadado)}, campistas {brl(recCampistas)}).</p>
+        <p>Campistas: {pagantes.length} pagaram, {d.campistas.filter((c) => !c.pago).length} sem pagamento.</p>
+        {Object.keys(geral.porForma).length > 0 && <p>Servos por forma: {Object.entries(geral.porForma).map(([f, v]) => `${f}: ${brl(v as number)}`).join(" · ")}</p>}
+      </div>
+      <Tabela colunas={["Setor", "Pagaram", "Devem", "Arrecadado", "Esperado"]}>
+        {setores.map((s) => { const r = resumo(pag.filter((x) => x.setor === s), d.e as unknown as Parameters<typeof resumo>[1]);
+          return <tr key={s}><td className={TD}>{s}</td><td className={TD}>{r.pagaram}</td><td className={TD}>{r.devem}</td><td className={TD}>{brl(r.arrecadado)}</td><td className={TD}>{brl(r.esperado)}</td></tr>; })}
+      </Tabela>
+      <Tabela titulo="Cidades" colunas={["Cidade", "Campistas", "Servos"]}>
+        {cidades(d.campistas.map((c) => c.cidade), d.servos.map((s) => s.cidade)).map((c) => <tr key={c.nome}><td className={TD}>{c.nome}</td><td className={TD}>{c.campistas}</td><td className={TD}>{c.servos}</td></tr>)}
+      </Tabela>
+    </div>
+  );
 }

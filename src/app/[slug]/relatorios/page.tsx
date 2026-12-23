@@ -2,6 +2,7 @@ import Link from "next/link";
 import { exigirAcesso } from "@/lib/auth";
 import { noContexto } from "@/lib/db";
 import { coordenacao } from "@/lib/relatorios.mjs";
+import { Tabela, TD, Titulo } from "../../ui";
 
 export default async function Relatorios({ params, searchParams }: {
   params: Promise<{ slug: string }>; searchParams: Promise<{ q?: string }>;
@@ -25,17 +26,21 @@ export default async function Relatorios({ params, searchParams }: {
       order by e.data_inicio nulls first, e.numero`,
   }));
   const lista = coordenacao(d.coord);
-  return (<>
-    <h1>Relatórios</h1>
-    <h2>Por edição</h2>
-    <p>{d.totais.pessoas} pessoas cadastradas · {d.totais.veteranos} serviram duas vezes ou mais.</p>
-    <table><thead><tr><th>Edição</th><th>Servos</th><th>Campistas</th></tr></thead><tbody>
-      {d.edicoes.map((e) => <tr key={e.id}><td><Link href={`/${slug}/relatorios/${e.id}`}>{e.nome}</Link>{!e.encerrada_em && " (aberta)"}</td><td>{e.servos}</td><td>{e.campistas}</td></tr>)}
-    </tbody></table>
-    <h2>Já foram coordenadores, auxiliares ou apoio</h2>
-    <p><small>Somente edições encerradas.</small></p>
-    <form><input name="q" defaultValue={q} placeholder="Buscar por nome" /> <button>Buscar</button></form>
-    {lista.map((l) => (<details key={l.id}><summary>{l.nome} ({l.vezes.length})</summary><ul>{l.vezes.map((v, i) => <li key={i}>{v}</li>)}</ul></details>))}
-    {!lista.length && <p>Nenhum registro.</p>}
-  </>);
+  return (
+    <div data-tela className="max-w-4xl">
+      <Titulo texto="Relatórios" sub={`${d.totais.pessoas} pessoas cadastradas · ${d.totais.veteranos} serviram duas vezes ou mais.`} />
+      <Tabela titulo="Por edição" colunas={["Edição", "Servos", "Campistas"]}>
+        {d.edicoes.map((e) => <tr key={e.id}><td className={TD}><Link href={`/${slug}/relatorios/${e.id}`} className="font-medium hover:underline">{e.nome}</Link>{!e.encerrada_em && <span className="ml-2 text-xs text-[var(--ink-soft)]/60">aberta</span>}</td>
+          <td className={`${TD} font-mono`}>{e.servos}</td><td className={`${TD} font-mono`}>{e.campistas}</td></tr>)}
+      </Tabela>
+      <h2 className="font-bold mb-1">Já foram coordenadores, auxiliares ou apoio</h2>
+      <p className="text-xs text-[var(--ink-soft)]/70 mb-3">Somente edições encerradas.</p>
+      <form className="flex flex-wrap gap-2 mb-4"><input name="q" defaultValue={q} placeholder="Buscar por nome" aria-label="Buscar por nome" className="input w-full sm:w-72" /><button className="btn-primary px-4 py-2 text-sm">Buscar</button></form>
+      <div className="space-y-2">
+        {lista.map((l) => (<details key={l.id} className="card p-3"><summary className="cursor-pointer text-sm font-medium">{l.nome} ({l.vezes.length})</summary>
+          <ul className="mt-2 space-y-1 text-sm text-[var(--ink-soft)]">{l.vezes.map((v: string, i: number) => <li key={i}>{v}</li>)}</ul></details>))}
+      </div>
+      {!lista.length && <p className="text-sm text-[var(--ink-soft)]/60">Nenhum registro.</p>}
+    </div>
+  );
 }

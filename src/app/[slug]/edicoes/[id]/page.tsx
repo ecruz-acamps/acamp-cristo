@@ -5,6 +5,7 @@ import { noContexto } from "@/lib/db";
 import { pode } from "@/lib/permissoes.mjs";
 import { STATUS } from "@/lib/prefichas.mjs";
 import { acao } from "../acoes";
+import { Aviso, Tabela, TD, Titulo } from "../../../ui";
 
 export default async function Edicao({ params, searchParams }: {
   params: Promise<{ slug: string; id: string }>; searchParams: Promise<{ erro?: string }>;
@@ -34,34 +35,45 @@ export default async function Edicao({ params, searchParams }: {
   const enviar = acao.bind(null, slug, id);
   const contar = (lista: typeof d.pessoas[number][]) =>
     `${lista.length} (${lista.filter((p) => p.sexo === "masculino").length} H, ${lista.filter((p) => p.sexo === "feminino").length} M)`;
-  return (<>
-    <p><Link href={`/${slug}/edicoes`}>← Edições</Link></p>
-    <h1>{d.e.numero}º {d.e.rotulo}</h1>
-    <p>{d.e.encerrada_em ? "Encerrada" : "Aberta"} · {contar([...d.pessoas])}</p>
-    {erro && <p className="erro">{erro === "trava" ? "Trava de separação: há alguém nessa tribo de quem a pessoa deve ficar separada." : "Não foi possível aplicar. Atualize a página e confira."}</p>}
-    <p><Link href={`/${slug}/tribos/${id}`}>Sorteio, líderes e travas</Link> · <Link href={`/${slug}/fichas/${id}`}>Fichas dos neocampistas</Link></p>
-    <ul>{d.tribos.map((t) => <li key={t.id}><span className="cor" style={{ background: t.cor }} /> {t.nome}: {contar(d.pessoas.filter((p) => p.tribo_id === t.id))}</li>)}
-      <li>Sem tribo: {contar(d.pessoas.filter((p) => !p.tribo_id))}</li></ul>
-    <table><thead><tr><th>Nome</th><th>Tribo</th><th /></tr></thead><tbody>{d.pessoas.map((p) => (
-      <tr key={p.id}>
-        <td><Link href={`/${slug}/prefichas/${p.id}`}>{p.nome}</Link></td>
-        <td>{editar ? (
-          <form action={enviar}><input type="hidden" name="acao" value="tribo" /><input type="hidden" name="ficha" value={p.id} />
-            <select key={p.tribo_id ?? ""} name="tribo" defaultValue={p.tribo_id ?? ""}><option value="">—</option>{d.tribos.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}</select>{" "}
-            <button>OK</button></form>
-        ) : d.tribos.find((t) => t.id === p.tribo_id)?.nome ?? "—"}</td>
-        <td>{editar && <form action={enviar}><input type="hidden" name="acao" value="retirar" /><input type="hidden" name="ficha" value={p.id} /><button>Retirar</button></form>}</td>
-      </tr>))}</tbody></table>
-    {editar && (<>
-      <h2>Incluir pessoa</h2>
-      <form className="col" action={enviar}><input type="hidden" name="acao" value="incluir" />
-        <select name="ficha" required><option value="">Selecione</option>{d.candidatos.map((c) =>
-          <option key={c.id} value={c.id}>{c.nome} — {STATUS[c.status]}{c.posicao ? ` (${c.posicao}º da fila)` : ""}</option>)}</select>
-        <button>Incluir</button></form>
-      <h2>Encerrar edição</h2>
-      <form className="col" action={enviar}><input type="hidden" name="acao" value="encerrar" />
-        <label className="termo"><input type="checkbox" name="confirmo" required /> Todos os confirmados passam a “Já participou”. Não dá para reabrir.</label>
-        <button>Encerrar</button></form>
-    </>)}
-  </>);
+  return (
+    <div data-tela className="max-w-4xl">
+      <Titulo texto={`${d.e.numero}º ${d.e.rotulo}`} sub={`${d.e.encerrada_em ? "Encerrada" : "Aberta"} · ${contar([...d.pessoas])}`}>
+        <Link href={`/${slug}/tribos/${id}`} className="qd-btn qd-btn-ghost text-sm">Sorteio, líderes e travas</Link>
+        <Link href={`/${slug}/fichas/${id}`} className="qd-btn qd-btn-ghost text-sm">Fichas</Link>
+      </Titulo>
+      {erro && <Aviso erro>{erro === "trava" ? "Trava de separação: há alguém nessa tribo de quem a pessoa deve ficar separada." : "Não foi possível aplicar. Atualize a página e confira."}</Aviso>}
+      <div className="flex flex-wrap gap-2 mb-6 text-sm">
+        {d.tribos.map((t) => <span key={t.id} className="card px-3 py-2 flex items-center gap-2"><span className="inline-block h-3 w-3 rounded-full" style={{ background: t.cor }} />{t.nome}: {contar(d.pessoas.filter((p) => p.tribo_id === t.id))}</span>)}
+        <span className="card px-3 py-2">Sem tribo: {contar(d.pessoas.filter((p) => !p.tribo_id))}</span>
+      </div>
+      <Tabela colunas={["Nome", "Tribo", ""]}>
+        {d.pessoas.map((p) => (
+          <tr key={p.id}>
+            <td className={TD}><Link href={`/${slug}/prefichas/${p.id}`} className="hover:underline">{p.nome}</Link></td>
+            <td className={TD}>{editar ? (
+              <form action={enviar} className="flex items-center gap-1"><input type="hidden" name="acao" value="tribo" /><input type="hidden" name="ficha" value={p.id} />
+                <select key={p.tribo_id ?? ""} name="tribo" aria-label={`Tribo de ${p.nome}`} defaultValue={p.tribo_id ?? ""} className="text-xs border border-[var(--line)] rounded px-1 py-1 bg-[var(--card)]"><option value="">—</option>{d.tribos.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}</select>
+                <button className="text-xs font-semibold">OK</button></form>
+            ) : d.tribos.find((t) => t.id === p.tribo_id)?.nome ?? "—"}</td>
+            <td className={`${TD} text-right`}>{editar && <form action={enviar}><input type="hidden" name="acao" value="retirar" /><input type="hidden" name="ficha" value={p.id} /><button className="text-sm text-[var(--signal)]">Retirar</button></form>}</td>
+          </tr>
+        ))}
+      </Tabela>
+      {editar && (<>
+        <div className="card p-4 mb-4">
+          <h2 className="font-medium text-[var(--ink)] mb-2">Incluir pessoa</h2>
+          <form className="flex flex-wrap gap-2" action={enviar}><input type="hidden" name="acao" value="incluir" />
+            <select name="ficha" aria-label="Pessoa" required className="input w-full sm:w-96"><option value="">Selecione</option>{d.candidatos.map((c) =>
+              <option key={c.id} value={c.id}>{c.nome} — {(STATUS as Record<string, string>)[c.status]}{c.posicao ? ` (${c.posicao}º da fila)` : ""}</option>)}</select>
+            <button className="btn-primary px-4 py-2 text-sm">Incluir</button></form>
+        </div>
+        <details className="card p-4">
+          <summary className="cursor-pointer text-sm font-medium text-[var(--signal)]">Encerrar edição</summary>
+          <form className="mt-3 space-y-3" action={enviar}><input type="hidden" name="acao" value="encerrar" />
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="confirmo" required /> Todos os confirmados passam a “Já participou”. Não dá para reabrir.</label>
+            <button className="btn-primary px-4 py-2 text-sm">Encerrar</button></form>
+        </details>
+      </>)}
+    </div>
+  );
 }

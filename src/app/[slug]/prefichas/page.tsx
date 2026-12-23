@@ -1,27 +1,86 @@
 import Link from "next/link";
 import { exigirAcesso } from "@/lib/auth";
 import { noContexto } from "@/lib/db";
+import { carregarFila, filtrarFila, repetidas } from "@/lib/fila-lista.mjs";
 import { STATUS } from "@/lib/prefichas.mjs";
+import { Abas, Tabela, TD, Titulo } from "../../ui";
+
+const COR: Record<string, string> = {
+  aguardando: "bg-amber-100 text-amber-900", em_contato: "bg-sky-100 text-sky-900", confirmado: "bg-green-100 text-green-800",
+  participou: "bg-violet-100 text-violet-900", desistiu: "bg-red-100 text-red-800", retirado: "bg-gray-200 text-gray-700",
+};
 
 export default async function Fila({ params, searchParams }: {
-  params: Promise<{ slug: string }>; searchParams: Promise<{ status?: string }>;
+  params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const { slug } = await params;
-  const { status } = await searchParams;
+  const sp = await searchParams;
+  const filtro = { q: String(sp.q ?? "").slice(0, 100), status: sp.status ?? "fila", modalidade: sp.modalidade ?? "",
+    cidade: sp.cidade ?? "", bairro: sp.bairro ?? "", ordem: sp.ordem ?? "" };
   const { contaId, acampamento } = await exigirAcesso(slug, ["prefichas.ver", "prefichas.nucleo"]);
-  const outro = status && status in STATUS && status !== "aguardando" && status !== "em_contato" ? status : null;
-  const linhas = await noContexto(contaId, acampamento.id, (tx) => outro
-    ? tx`select null as posicao, f.id, f.nome_completo, f.telefone, f.cidade, f.status, m.rotulo from app.pre_ficha f
-         join app.modalidade m on m.valor = f.modalidade where f.status = ${outro} order by m.ordem, f.entrada_fila_em`
-    : tx`select p.posicao, f.id, f.nome_completo, f.telefone, f.cidade, f.status, m.rotulo from app.pre_ficha f
-         join app.posicoes() p on p.id = f.id join app.modalidade m on m.valor = f.modalidade order by m.ordem, p.posicao`);
-  return (<>
-    <h1>Pré-fichas</h1>
-    <p>Formulário público: <Link href={`/${slug}/inscricao`}>/{slug}/inscricao</Link></p>
-    <p><Link href="?">Fila</Link>{["confirmado", "participou", "desistiu", "retirado"].map((s) => <span key={s}> · <Link href={`?status=${s}`}>{STATUS[s]}</Link></span>)}</p>
-    <table><thead><tr><th>Posição</th><th>Modalidade</th><th>Nome</th><th>Telefone</th><th>Cidade</th><th>Status</th></tr></thead>
-      <tbody>{linhas.map((l) => <tr key={l.id}><td>{l.posicao ?? "—"}</td><td>{l.rotulo}</td>
-        <td><Link href={`/${slug}/prefichas/${l.id}`}>{l.nome_completo}</Link></td><td>{l.telefone}</td><td>{l.cidade}</td><td>{STATUS[l.status]}</td></tr>)}</tbody></table>
-    {!linhas.length && <p>Nenhuma pré-ficha aqui.</p>}
-  </>);
+  const d = await noContexto(contaId, acampamento.id, async (tx) => ({
+    linhas: await carregarFila(tx),
+    modalidades: await tx`select valor, rotulo from app.modalidade order by ordem, rotulo`,
+  }));
+  const lista = filtrarFila(d.linhas, filtro);
+  const duplicadas = repetidas(d.linhas);
+  const naFila = d.linhas.filter((l) => l.status === "aguardando" || l.status === "em_contato");
+  const opcoes = (v: (string | null)[]) => [...new Set(v.filter(Boolean) as string[])].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const consulta = (extra: Record<string, string>) => new URLSearchParams(Object.entries({ ...filtro, ...extra }).filter(([, v]) => v)).toString();
+
+  return (
+    <div data-tela>
+      <Titulo texto="Fila de espera" sub={`${naFila.length} pessoa(s) aguardando · ordem de entrada na fila`}>
+        <a href={`/${slug}/prefichas/exportar?${consulta({})}`} className="qd-btn qd-btn-ghost text-sm">Exportar CSV</a>
+        <Link href={`/${slug}/inscricao`} className="btn-primary px-4 py-2 text-sm">Formulário público</Link>
+      </Titulo>
+
+      <Abas atual={filtro.modalidade} itens={[{ valor: "", rotulo: "Todas" }, ...d.modalidades].map((m) => [m.valor,
+        <>{m.rotulo} <span className="ml-1 rounded-full bg-[var(--sky)]/10 px-2 text-xs">{naFila.filter((l) => !m.valor || l.modalidade === m.valor).length}</span></>,
+        `?${consulta({ modalidade: m.valor })}`])} />
+
+      <form className="flex flex-wrap gap-2 mb-4 text-sm" role="search">
+        <input type="hidden" name="modalidade" value={filtro.modalidade} />
+        <input name="q" type="search" defaultValue={filtro.q} placeholder="Buscar por nome, e-mail, telefone ou bairro" aria-label="Buscar" className="input w-full sm:w-80" />
+        <select name="status" defaultValue={filtro.status} aria-label="Status" className="input w-64">
+          <option value="fila">Na fila (aguardando + em contato)</option><option value="todos">Todos os status</option>
+          {Object.entries(STATUS).map(([v, r]) => <option key={v} value={v}>{r}</option>)}
+        </select>
+        <select name="cidade" defaultValue={filtro.cidade} aria-label="Cidade" className="input w-48">
+          <option value="">Todas as cidades</option>{opcoes(d.linhas.map((l) => l.cidade)).map((c) => <option key={c}>{c}</option>)}
+        </select>
+        <select name="bairro" defaultValue={filtro.bairro} aria-label="Bairro" className="input w-48">
+          <option value="">Todos os bairros</option>{opcoes(d.linhas.filter((l) => !filtro.cidade || l.cidade === filtro.cidade).map((l) => l.bairro)).map((c) => <option key={c}>{c}</option>)}
+        </select>
+        <select name="ordem" defaultValue={filtro.ordem} aria-label="Ordenar" className="input w-48">
+          <option value="">Ordem: posição na fila</option><option value="nome">Ordem: nome (A–Z)</option>
+        </select>
+        <button className="btn-primary px-4 py-2">Filtrar</button>
+      </form>
+
+      <Tabela colunas={["Posição", "Na fila desde", "Nome", "Idade", "Modalidade", "Cidade", "Telefone", "Status"]}>
+        {lista.slice(0, 500).map((l) => {
+          const fone = String(l.telefone).replace(/\D/g, "");
+          return (
+            <tr key={l.id}>
+              <td className={`${TD} font-mono font-semibold`}>{l.posicao ?? "—"}</td>
+              <td className={`${TD} whitespace-nowrap text-xs`}>{l.desde}</td>
+              <td className={TD}>
+                <Link href={`/${slug}/prefichas/${l.id}`} className="font-medium hover:underline">{l.nome}</Link>
+                {duplicadas.has(l.id) && <span className="ml-2 rounded-full bg-red-100 px-2 py-0.5 text-[0.65rem] font-semibold text-red-800" title="Mesmo e-mail ou telefone de outra ficha">possível duplicado</span>}
+                {l.recusas > 0 && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[0.65rem] font-semibold text-amber-900">{l.recusas} recusa(s)</span>}
+              </td>
+              <td className={TD}>{l.idade}</td>
+              <td className={TD}>{l.rotulo}</td>
+              <td className={TD}>{l.cidade}/{l.uf}{l.bairro && <span className="block text-xs text-[var(--ink-soft)]/70">{l.bairro}</span>}</td>
+              <td className={`${TD} whitespace-nowrap`}>{fone.length >= 10 ? <a href={`https://wa.me/55${fone}`} target="_blank" rel="noopener noreferrer" className="hover:underline">{l.telefone}</a> : l.telefone}</td>
+              <td className={TD}><span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${COR[l.status]}`}>{(STATUS as Record<string, string>)[l.status]}</span></td>
+            </tr>
+          );
+        })}
+      </Tabela>
+      {!lista.length && <p className="text-sm text-[var(--ink-soft)]/60">Nenhuma pré-ficha encontrada com esses filtros.</p>}
+      {lista.length > 500 && <p className="text-sm text-[var(--ink-soft)]/60">Mostrando 500 de {lista.length}. Use os filtros.</p>}
+    </div>
+  );
 }

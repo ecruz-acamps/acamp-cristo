@@ -6,6 +6,7 @@ import { CAMPOS, STATUS } from "@/lib/prefichas.mjs";
 import { podeAgirNaFila } from "@/lib/permissoes.mjs";
 import { acao } from "./acoes";
 import { LinkAcesso } from "./link-acesso";
+import { Aviso, Tabela, TD, Titulo } from "../../../ui";
 
 export default async function Ficha({ params, searchParams }: {
   params: Promise<{ slug: string; id: string }>; searchParams: Promise<{ erro?: string }>;
@@ -22,25 +23,33 @@ export default async function Ficha({ params, searchParams }: {
   if (!f) notFound();
   const tudo: Record<string, string> = { ...f.dados, ...f, data_nascimento: f.nascimento };
   const texto = (v: string) => (v === "sim" ? "Sim" : v === "nao" ? "Não" : v);
-  return (<>
-    <p><Link href={`/${slug}/prefichas`}>← Fila</Link></p>
-    <h1>{f.nome_completo}</h1>
-    <p>{STATUS[f.status]}{f.posicao ? ` · posição ${f.posicao}` : ""}</p>
-    {podeAgirNaFila(permissoes) && (
-      <form className="col" action={acao.bind(null, slug, id)}>
-        <select name="acao"><option value="observacao">Anotar observação</option><option value="status">Mudar status</option>
-          <option value="recusa">Registrar recusa do chamado</option><option value="fim_da_fila">Mover para o fim da fila</option></select>
-        <select name="status" defaultValue={f.status}>{Object.entries(STATUS).filter(([v]) => v !== "retirado" || f.status === v).map(([v, r]) => <option key={v} value={v}>{r}</option>)}</select>
-        <input name="texto" placeholder="Comentário ou motivo" maxLength={1000} />
-        <button>Aplicar</button>
-        {erro && <span className="erro">Não aplicado. Recusa e fim da fila exigem comentário e a pessoa na fila.</span>}
-      </form>
-    )}
-    {podeAgirNaFila(permissoes) && <LinkAcesso slug={slug} id={id} />}
-    <h2>Dados</h2>
-    <table><tbody>{CAMPOS.filter(([c]) => tudo[c]).map(([c, r]) => <tr key={c}><th>{r}</th><td>{texto(tudo[c])}</td></tr>)}
-      {[["cpf", "CPF"], ["conjuge_nome", "Cônjuge"], ["conjuge_telefone", "Telefone do cônjuge"]].filter(([c]) => tudo[c]).map(([c, r]) => <tr key={c}><th>{r}</th><td>{tudo[c]}</td></tr>)}</tbody></table>
-    <h2>Histórico</h2>
-    <table><tbody>{historico.map((h) => <tr key={h.id}><td>{h.em.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</td><td>{h.tipo.replaceAll("_", " ")}</td><td>{h.texto}{h.autor ? ` (${h.autor})` : ""}</td></tr>)}</tbody></table>
-  </>);
+  const th = "text-left align-top px-4 py-2 w-56 font-medium text-[var(--ink-soft)]/70";
+  return (
+    <div data-tela className="max-w-4xl">
+      <Titulo texto={f.nome_completo} sub={`${(STATUS as Record<string, string>)[f.status]}${f.posicao ? ` · posição ${f.posicao}` : ""}`}>
+        <Link href={`/${slug}/prefichas`} className="qd-btn qd-btn-ghost text-sm">← Fila</Link>
+      </Titulo>
+      {erro && <Aviso erro>Não aplicado. Recusa e fim da fila exigem comentário e a pessoa na fila.</Aviso>}
+      {podeAgirNaFila(permissoes) && (
+        <div className="card p-4 mb-6">
+          <form className="flex flex-wrap gap-2 text-sm" action={acao.bind(null, slug, id)}>
+            <select name="acao" aria-label="O que fazer" className="input w-56"><option value="observacao">Anotar observação</option><option value="status">Mudar status</option>
+              <option value="recusa">Registrar recusa do chamado</option><option value="fim_da_fila">Mover para o fim da fila</option></select>
+            <select name="status" aria-label="Status" defaultValue={f.status} className="input w-44">{Object.entries(STATUS).filter(([v]) => v !== "retirado" || f.status === v).map(([v, r]) => <option key={v} value={v}>{r}</option>)}</select>
+            <input name="texto" placeholder="Comentário ou motivo" maxLength={1000} className="input flex-1 min-w-48" />
+            <button className="btn-primary px-4 py-2">Aplicar</button>
+          </form>
+          <LinkAcesso slug={slug} id={id} />
+        </div>
+      )}
+      <Tabela titulo="Dados">
+        {CAMPOS.filter(([c]) => tudo[c as string]).map(([c, r]) => <tr key={c as string}><th className={th}>{r as string}</th><td className={TD}>{texto(tudo[c as string])}</td></tr>)}
+        {[["cpf", "CPF"], ["conjuge_nome", "Cônjuge"], ["conjuge_telefone", "Telefone do cônjuge"]].filter(([c]) => tudo[c]).map(([c, r]) => <tr key={c}><th className={th}>{r}</th><td className={TD}>{tudo[c]}</td></tr>)}
+      </Tabela>
+      <Tabela titulo="Histórico" colunas={["Quando", "O quê", "Detalhe"]}>
+        {historico.map((h) => <tr key={h.id}><td className={`${TD} whitespace-nowrap text-xs`}>{h.em.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</td>
+          <td className={TD}>{h.tipo.replaceAll("_", " ")}</td><td className={TD}>{h.texto}{h.autor ? ` (${h.autor})` : ""}</td></tr>)}
+      </Tabela>
+    </div>
+  );
 }
