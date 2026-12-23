@@ -27,7 +27,7 @@ export async function carregar(tx: Tx, edicao: string) {
     const eq = { id: 0, cidades: membros.map((m) => m.cid), carros: membros.filter((m) => m.tem_carro).length };
     return { id: e.id as string, nome: e.nome as string, manual: e.manual as boolean, membros, carros: eq.carros,
       avisos: validarEquipe(membros.map((m, i) => ({ id: i, cidadeId: m.cid, temCarro: m.tem_carro })), viz).map((a) => AVISOS[a]),
-      casas: dela.map((c) => ({ ...c, situacao: validarCasa(eq, c.cid) })) };
+      casas: dela.map((c) => ({ ...c, situacao: validarCasa(eq, c.cid) }) as Record<string, any>) };
   });
   // casas por equipe na proporção dos carros
   const aptas = equipes.filter((e) => e.membros.length && e.membros.every((m) => m.cid != null));
