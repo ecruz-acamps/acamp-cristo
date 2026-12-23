@@ -45,6 +45,7 @@ export async function POST(req: Request, ctx: Ctx) {
   const form = await req.formData();
   const remover = String(form.get("remover") ?? "");
   const arquivo = form.get("arquivo");
+  const especie = form.get("especie") === "comprovante" ? "comprovante" : "ficha";
   let dados: Buffer | null = null, tipo: string | null = null;
   if (!remover) {
     if (!(arquivo instanceof File) || !arquivo.size) return volta("anexo=tipo");
@@ -58,8 +59,8 @@ export async function POST(req: Request, ctx: Ctx) {
     feito = await noContexto(contaId, acampamento.id, async (tx) => {
       const n = remover
         ? (uuid.test(remover) ? (await tx`delete from app.ficha_anexo where id = ${remover} and edicao_id = ${id} and pre_ficha_id = ${ficha}`).count : 0)
-        : (await tx`insert into app.ficha_anexo (acampamento_id, edicao_id, pre_ficha_id, nome, tipo, dados)
-            select ${acampamento.id}, p.edicao_id, p.pre_ficha_id, ${(arquivo as File).name.slice(-120)}, ${tipo}, ${dados}
+        : (await tx`insert into app.ficha_anexo (acampamento_id, edicao_id, pre_ficha_id, nome, tipo, dados, especie)
+            select ${acampamento.id}, p.edicao_id, p.pre_ficha_id, ${(arquivo as File).name.slice(-120)}, ${tipo}, ${dados}, ${especie}
             from app.participacao p join app.edicao e on e.id = p.edicao_id where p.edicao_id = ${id} and p.pre_ficha_id = ${ficha} and e.encerrada_em is null`).count;
       if (n) await tx`insert into app.auditoria (acampamento_id, conta_id, acao, detalhe)
         values (${acampamento.id}, ${contaId}, ${remover ? "ficha.anexo.remover" : "ficha.anexo.enviar"}, ${tx.json({ edicao: id, ficha })})`;

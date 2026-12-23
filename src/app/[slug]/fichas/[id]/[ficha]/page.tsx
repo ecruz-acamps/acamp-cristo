@@ -20,7 +20,7 @@ export default async function Ficha({ params, searchParams }: {
       from app.pre_ficha f join app.edicao e on e.id = ${id} and e.modalidade = f.modalidade
       left join app.participacao p on p.edicao_id = e.id and p.pre_ficha_id = f.id where f.id = ${ficha}`;
     return f ? { f, nucleos: await tx`select id, nome from app.nucleo order by nome`,
-      anexos: await tx`select id, nome, to_char(em at time zone 'America/Sao_Paulo', 'DD/MM/YYYY') as quando from app.ficha_anexo where edicao_id = ${id} and pre_ficha_id = ${ficha} order by em` } : null;
+      anexos: await tx`select id, nome, especie, to_char(em at time zone 'America/Sao_Paulo', 'DD/MM/YYYY') as quando from app.ficha_anexo where edicao_id = ${id} and pre_ficha_id = ${ficha} order by em` } : null;
   });
   if (!d) notFound();
   const { f } = d;
@@ -39,12 +39,14 @@ export default async function Ficha({ params, searchParams }: {
       <div className="card p-4 mb-4"><Formulario salvar={salvar.bind(null, slug, id, ficha)} valores={valores} nucleos={d.nucleos as never} base={`/${slug}/fichas/${id}`} desabilitado={!editar} /></div>
       {f.na_edicao && pode(permissoes, "prefichas.editar") && (
         <div className="card p-4 mb-4 space-y-3 text-sm">
-          <h2 className="font-semibold text-[var(--ink)]">Ficha preenchida (foto ou PDF)</h2>
+          <h2 className="font-semibold text-[var(--ink)]">Ficha preenchida e comprovante (foto ou PDF)</h2>
+          <p className="text-xs text-[var(--ink-soft)]/70">Pagamento por PIX só fica marcado como pago com o comprovante anexado. Envie o comprovante e depois marque o pago.</p>
           {anexo && <Aviso erro={anexo !== "ok"}>{anexo === "ok" ? "Salvo." : anexo === "grande" ? "Arquivo acima de 8 MB." : anexo === "tipo" ? "Envie um PDF, JPG ou PNG." : "Não foi possível salvar."}</Aviso>}
           <ul className="space-y-1">{d.anexos.map((a) => (<li key={a.id} className="flex flex-wrap items-center gap-3">
-            <a href={`/${slug}/fichas/${id}/${ficha}/anexo?a=${a.id}`} className="btn-link">{a.nome}</a><span className="text-xs text-[var(--ink-soft)]/60">{a.quando}</span>
+            <a href={`/${slug}/fichas/${id}/${ficha}/anexo?a=${a.id}`} className="btn-link">{a.nome}</a>{a.especie === "comprovante" && <span className="text-xs font-semibold">comprovante do PIX</span>}<span className="text-xs text-[var(--ink-soft)]/60">{a.quando}</span>
             {editar && <form method="post" encType="multipart/form-data" action={`/${slug}/fichas/${id}/${ficha}/anexo`}><input type="hidden" name="remover" value={a.id} /><button className="btn-danger-link text-xs">Remover</button></form>}</li>))}</ul>
           {editar && (<form method="post" encType="multipart/form-data" action={`/${slug}/fichas/${id}/${ficha}/anexo`} className="flex flex-wrap items-center gap-2">
+            <select name="especie" aria-label="O que é o arquivo" className="input text-sm !w-auto"><option value="ficha">Ficha preenchida</option><option value="comprovante">Comprovante do PIX</option></select>
             <input type="file" name="arquivo" required accept="application/pdf,image/jpeg,image/png" className="text-sm" /><button className="qd-btn qd-btn-ghost text-sm">Enviar</button></form>)}
         </div>)}
       {editar && f.na_edicao && (

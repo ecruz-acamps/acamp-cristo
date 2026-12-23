@@ -45,6 +45,13 @@ export default async function Quadrante({ params, searchParams }: {
         from app.servo s join app.pessoa p on p.id = s.pessoa_id left join app.setor_seguido() q on q.pessoa_id = p.id left join app.servo_pagamento g on g.servo_id = s.id
         where s.edicao_id = ${id}
         order by array_position(array['COORDENADOR','AUXILIAR','APOIO','INTEGRANTE'], s.funcao), p.nome`,
+      // coordenador que também serve em outra missão ainda aberta: só avisa, não impede
+      emOutra: e.encerrada_em ? [] : await tx`select p.nome, string_agg(distinct x.numero || 'º ' || m.rotulo, ', ') as missoes
+        from app.servo s join app.setor t on t.id = s.setor_id join app.pessoa p on p.id = s.pessoa_id
+        join app.servo o on o.pessoa_id = s.pessoa_id and o.edicao_id <> s.edicao_id and o.status = 'ATIVO'
+        join app.edicao x on x.id = o.edicao_id and x.encerrada_em is null join app.modalidade m on m.valor = x.modalidade
+        where s.edicao_id = ${id} and s.status = 'ATIVO' and (s.funcao = 'COORDENADOR' or t.nome = 'COORDENADORES DA MISSÃO')
+        group by p.nome order by p.nome`,
       pessoas: podeEditar ? await tx`select p.id::text, p.nome || coalesce(' (' || q.vezes || 'x seguidas em ' || q.setor || ')', '') as nome from app.pessoa p
           left join (select x.pessoa_id, x.vezes, t.nome as setor from app.setor_seguido() x join app.setor t on t.id = x.setor_id where x.vezes >= 2) q on q.pessoa_id = p.id
           where p.bloqueada_em is null and not exists (select 1 from app.servo s where s.pessoa_id = p.id and s.edicao_id = ${id})
@@ -96,13 +103,16 @@ export default async function Quadrante({ params, searchParams }: {
         </div>
       </div>
     </div>
+    {d.emOutra.length > 0 && (<div role="alert" className="mb-4 rounded-xl border border-amber/30 bg-[#f7ece0] px-4 py-3 text-sm text-ink-soft">
+      <p className="italic">“A messe é grande, mas os operários são poucos” (Lc 10,2). Recomendamos confiar a coordenação a quem não está em outra missão em andamento:</p>
+      <ul className="mt-1">{d.emOutra.map((x) => <li key={x.nome}><strong>{x.nome}</strong> já está servindo no {x.missoes}.</li>)}</ul></div>)}
     {erro && <p className="mb-4 rounded-xl bg-[#f7e6e3] px-4 py-3 text-sm text-signal">Não foi possível aplicar. Cada pessoa serve em um só setor.</p>}
     {regra && (<div className="mb-4 rounded-xl bg-[#f7e6e3] px-4 py-3 text-sm text-signal"><p>{regra}</p>
       {pode(permissoes, "*") && busca.acao && (busca.pessoa || busca.id) && (
         <form action={enviar} className="mt-2 flex flex-wrap gap-2">
           {["acao", "pessoa", "id", "setor", "funcao", "resposta"].map((k) => busca[k] ? <input key={k} type="hidden" name={k} value={busca[k]} /> : null)}
           <input name="autorizou" required minLength={3} maxLength={150} placeholder="Quem autorizou" className="input !w-64" /><button className="qd-btn qd-btn-ghost">Liberar e aplicar</button>
-          <p className="w-full text-xs">A liberação vale para geladeira e liderança anterior; neocampista não pode ser liberado.</p></form>)}</div>)}
+          <p className="w-full text-xs">A liberação vale para geladeira, liderança anterior e intervalo de 3 meses; neocampista não pode ser liberado.</p></form>)}</div>)}
     <div className={comparando ? "grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]" : ""}><div className="min-w-0">
     {d.setores.filter((setor) => !filtro || setor.id === filtro).map((setor) => {
       const todos = ativos.filter((s) => s.setor_id === setor.id).sort(compararServos);

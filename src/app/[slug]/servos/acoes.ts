@@ -36,7 +36,11 @@ export async function acao(slug: string, edicaoId: string, dados: FormData) {
           // cadastro novo com nome já existente escaparia da geladeira e do bloqueio
           const [igual] = await tx`select 1 from app.pessoa where app.chave_local(nome) = app.chave_local(${t("nome")}) limit 1`;
           if (igual) throw new Error("REGRA: Já existe alguém com esse nome. Escolha na lista; se for outra pessoa, cadastre em Pessoas.");
-          const [p] = await tx`insert into app.pessoa (acampamento_id, nome) values (${a}, ${t("nome")}) returning id`;
+          // pessoa nova direto no quadrante: só padre e pregador (os demais vêm das fichas, da inscrição ou de Pessoas)
+          const [destino] = await tx`select nome from app.setor where id = ${t("setor")}`;
+          const padre = ["DIRETOR ESPIRITUAL", "CONDUÇÃO/PREGADOR"].includes(destino?.nome);
+          if (!padre && !pode(permissoes, "*")) throw new Error("REGRA: Nome novo só para padre (DIRETOR ESPIRITUAL) e pregador (CONDUÇÃO/PREGADOR). Os demais entram escolhendo quem já está cadastrado ou pela inscrição de servos.");
+          const [p] = await tx`insert into app.pessoa (acampamento_id, nome, somente_padre) values (${a}, ${t("nome")}, ${padre}) returning id`;
           pessoa = p.id;
         }
         barrada = pessoa;
