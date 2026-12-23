@@ -2,7 +2,7 @@ export function numeroWhatsapp(celular: string | null | undefined): string | nul
 export function lerEnderecoOrkesio(bruto: string): string | null;
 export function lerInboxId(bruto: string): string | null;
 export function erroDaOrkesio(status: number, corpo: unknown): string;
-export type TipoMensagem = "confirmacao" | "devolucao" | "preenchida" | "corrigida";
+export type TipoMensagem = "confirmacao" | "devolucao" | "preenchida" | "corrigida" | "acompanhamento";
 export const MENSAGENS: Record<TipoMensagem, { titulo: string; campos: string[]; padrao: string }>;
 export function aplicarModelo(modelo: string, valores: Record<string, unknown>): string;
 export function modeloDe(modelos: Record<string, string> | null | undefined, tipo: TipoMensagem): string;

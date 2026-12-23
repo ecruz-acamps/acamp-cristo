@@ -60,3 +60,20 @@ export async function avisar(acamp: { id: string; nome: string; slug: string }, 
     console.warn("[whatsapp] aviso não enviado:", (e as Error).message);
   }
 }
+
+/** Manda o link de acompanhamento ao telefone da pré-ficha. Sem URL_PUBLICA o link não abriria, então não envia. */
+export async function avisarPreFicha(acamp: { id: string; nome: string }, telefone: string, caminho: string) {
+  try {
+    const c = await integracao(acamp.id), base = urlPublica(), numero = numeroWhatsapp(telefone);
+    if (!base || !numero || !c?.wa_ativo || !pronta(c)) return;
+    // o formulário é aberto: no máximo 2 mensagens por hora para o mesmo número
+    const [{ pode }] = await db()`select app.permitir_envio(${`wa-acomp:${acamp.id}:${numero}`}, 2) as pode`;
+    if (!pode) return;
+    const texto = aplicarModelo(modeloDe(c.modelos, "acompanhamento"), { acampamento: acamp.nome, link: `${base}${caminho}` });
+    const r = await enviarTexto(c, numero, texto);
+    await db()`select app.wa_registrar(${acamp.id}, ${r.ok ? "whatsapp.enviado" : "whatsapp.falhou"},
+      ${db().json({ texto: r.ok ? "acompanhamento" : `acompanhamento: ${r.erro}` })})`;
+  } catch (e) {
+    console.warn("[whatsapp] link de acompanhamento não enviado:", (e as Error).message);
+  }
+}

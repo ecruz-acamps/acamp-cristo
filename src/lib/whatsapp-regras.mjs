@@ -37,6 +37,9 @@ export const MENSAGENS = {
     padrao: "Paz e bem! 📝\n\nA ficha nº *{numero}* ({nome}) do núcleo *{nucleo}*, no *{missao}*, está preenchida.\n\nConfira e aprove: {link}" },
   corrigida: { titulo: "Ficha corrigida (para o núcleo)", campos: ["numero", "nome", "nucleo", "missao", "link"],
     padrao: "Paz e bem! 📝\n\nA ficha nº *{numero}* ({nome}) do núcleo *{nucleo}*, no *{missao}*, foi corrigida e enviada de novo.\n\nConfira e aprove: {link}" },
+  // sem nome de propósito: a pré-ficha é pública e o texto digitado lá não pode sair pelo WhatsApp do acampamento
+  acompanhamento: { titulo: "Pré-ficha recebida (link de acompanhamento)", campos: ["acampamento", "link"],
+    padrao: "Paz e bem! 🙏\n\nAqui é do *{acampamento}*. Recebemos a sua pré-ficha.\n\nAcompanhe o andamento por este link (guarde-o): {link}\n\nSe não foi você, desconsidere esta mensagem." },
 };
 export const aplicarModelo = (modelo, valores) => modelo.replace(/\{([a-z_]+)\}/g, (todo, c) => (c in valores ? String(valores[c] ?? "") : todo));
 export const modeloDe = (modelos, tipo) => modelos?.[tipo]?.trim() || MENSAGENS[tipo].padrao;

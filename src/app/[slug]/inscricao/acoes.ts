@@ -1,5 +1,7 @@
 "use server";
 import { headers } from "next/headers";
+import { after } from "next/server";
+import { avisarPreFicha } from "@/lib/whatsapp";
 import { db, noContexto } from "@/lib/db";
 import { novoCodigo } from "@/lib/link";
 import { limparJpeg } from "@/lib/foto.mjs";
@@ -16,7 +18,7 @@ export async function enviar(slug: string, anterior: Estado, dados: FormData): P
   const [camp] = await db()`select * from app.publico(${slug})`;
   if (!camp) return volta({ aviso: "Acampamento não encontrado." });
 
-  return noContexto("", camp.id, async (tx) => {
+  const estado = await noContexto("", camp.id, async (tx): Promise<Estado> => {
     const modalidades = await tx<Modalidade[]>`select * from app.modalidade where ativa order by ordem`;
     const [{ termos }] = await tx`select termos from app.acampamento`;
     const { valores, erros } = validar(entrada, modalidades, termos.length);
@@ -69,4 +71,8 @@ export async function enviar(slug: string, anterior: Estado, dados: FormData): P
     }
     return { vez: anterior.vez + 1, ok: true, link: `/${slug}/acompanhar/${codigo}` };
   });
+  // só depois de gravada; a resposta ao visitante não espera a Orkesio
+  const { link } = estado;
+  if (link) after(() => avisarPreFicha({ id: camp.id, nome: camp.nome }, entrada.telefone, link));
+  return estado;
 }

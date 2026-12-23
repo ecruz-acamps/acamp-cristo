@@ -32,3 +32,9 @@ test("webhook: assinatura certa, corpo trocado e entrega antiga", () => {
   assert.equal(assinaturaValida(segredo, h, "{ }", agora), false);
   assert.equal(assinaturaValida(segredo, h, "{}", agora + 600_000), false);
 });
+
+test("link de acompanhamento não leva texto digitado por quem preencheu", async () => {
+  const { MENSAGENS: m } = await import("../src/lib/whatsapp-regras.mjs");
+  assert.deepEqual(m.acompanhamento.campos, ["acampamento", "link"]);
+  assert.ok(m.acompanhamento.padrao.includes("{link}"));
+});

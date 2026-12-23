@@ -135,7 +135,7 @@ neocampistas, logins, geladeira, evangelização, fotos nem inscrições de serv
 
 ## Ainda falta
 
-- Avisos por push e envio automático do link de acompanhamento.
+- Avisos por push.
 - PDF próprio da ficha online e conta do participante.
 
 ## Aparência, ordem e mensagem do cartão
@@ -147,6 +147,10 @@ neocampistas, logins, geladeira, evangelização, fotos nem inscrições de serv
 ## Login em duas etapas
 
 Cada pessoa liga em **Minha senha** (`/conta`), com um aplicativo autenticador, e recebe 8 códigos de reserva. Redefinir a senha não desliga. Se perder o celular e os códigos, o responsável pelo servidor roda `./desligar-duas-etapas.sh email`. O servidor precisa estar com o relógio certo.
+
+## Link de acompanhamento
+
+Com o WhatsApp ativo e `URL_PUBLICA` preenchida, quem envia a pré-ficha recebe o link de acompanhamento (no máximo 2 mensagens por hora para o mesmo número). O texto é editável em Configurações → Pix e WhatsApp.
 
 ## Testes
 
