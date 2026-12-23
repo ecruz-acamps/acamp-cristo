@@ -20,7 +20,7 @@ export default async function Configuracoes({ params, searchParams }: {
     ocultas: await tx`select id, nome from app.pessoa where ocultar_export order by nome`,
     visiveis: await tx`select id, nome from app.pessoa where not ocultar_export order by nome`,
     perguntas: await tx`select id, ordem, titulo, tipo, obrigatoria, opcoes, permite_outra, ativa from app.pergunta_servir order by ativa desc, ordem, titulo`,
-    camp: (await tx`select nome, termos, termos_ficha, recusas_para_fim, casais_exige_campista, casais_exige_senior, casais_exige_certidao, preferencia_edicoes from app.acampamento`)[0],
+    camp: (await tx`select nome, termos, termos_ficha, recusas_para_fim, casais_exige_campista, casais_exige_senior, casais_exige_certidao, preferencia_edicoes, impressao_titulo, impressao_subtitulo, impressao_direita from app.acampamento`)[0],
     modalidades: await tx`select valor, rotulo, idade_min, idade_max, ordem, ativa, sexo, regra from app.modalidade order by ordem, rotulo`,
     tribos: await tx`select id, nome, cor, ativa from app.tribo order by nome`,
     setores: await tx`select id, nome, ordem from app.setor order by ordem, nome`,
@@ -56,6 +56,11 @@ export default async function Configuracoes({ params, searchParams }: {
             <label className={marca}><input type="checkbox" name="campista" defaultChecked={d.camp.casais_exige_campista} /> O cônjuge precisa já ser campista</label>
             <label className={marca}><input type="checkbox" name="senior" defaultChecked={d.camp.casais_exige_senior} /> Os dois precisam ter feito o Sênior</label>
             <label className={marca}><input type="checkbox" name="certidao" defaultChecked={d.camp.casais_exige_certidao} /> Exige certidão de casamento religioso</label>
+          </fieldset>
+          <fieldset className="grid gap-2"><legend className="text-sm font-medium mb-1">Cabeçalho da pré-ficha impressa (em branco usa o nome do acampamento)</legend>
+            <label className={rotulo}>Título<input className="input mt-1" name="impressao_titulo" maxLength={80} placeholder="Ficha de pré-inscrição" defaultValue={d.camp.impressao_titulo ?? ""} /></label>
+            <label className={rotulo}>Linha acima do título<input className="input mt-1" name="impressao_subtitulo" maxLength={120} defaultValue={d.camp.impressao_subtitulo ?? ""} /></label>
+            <label className={rotulo}>Texto à direita<input className="input mt-1" name="impressao_direita" maxLength={120} defaultValue={d.camp.impressao_direita ?? ""} /></label>
           </fieldset>
           <button className={`${salvar} justify-self-start`}>Salvar</button>
         </form>

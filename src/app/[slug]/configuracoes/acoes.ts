@@ -27,7 +27,9 @@ export async function acao(slug: string, dados: FormData) {
         n = (await tx`update app.acampamento set nome = ${obrigatorio(t("nome"), 120)},
           recusas_para_fim = ${inteiro(t("recusas"), 1, 20)}, preferencia_edicoes = ${inteiro(t("preferencia"), 0, 10)},
           casais_exige_campista = ${dados.has("campista")}, casais_exige_senior = ${dados.has("senior")},
-          casais_exige_certidao = ${dados.has("certidao")} where id = ${a}`).count;
+          casais_exige_certidao = ${dados.has("certidao")},
+          impressao_titulo = ${t("impressao_titulo").slice(0, 80) || null}, impressao_subtitulo = ${t("impressao_subtitulo").slice(0, 120) || null},
+          impressao_direita = ${t("impressao_direita").slice(0, 120) || null} where id = ${a}`).count;
       } else if (tipo === "termos_ficha") {
         const termos = t("termos").replace(/\r/g, "").split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean);
         if (!termos.length) return false;

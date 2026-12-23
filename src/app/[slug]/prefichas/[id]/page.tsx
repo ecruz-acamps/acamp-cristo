@@ -2,11 +2,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { exigirAcesso } from "@/lib/auth";
 import { noContexto } from "@/lib/db";
-import { CAMPOS, STATUS } from "@/lib/prefichas.mjs";
+import { CAMPOS, ESTADOS_CIVIS, SEXOS, STATUS } from "@/lib/prefichas.mjs";
 import { podeAgirNaFila } from "@/lib/permissoes.mjs";
 import { acao } from "./acoes";
 import { LinkAcesso } from "./link-acesso";
 import { Conjuge, carregarCasal } from "./conjuge";
+import { CampoFoto } from "../../../foto-campo";
+import { acaoFoto } from "./foto-acoes";
 import { Aviso, Tabela, TD, Titulo } from "../../../ui";
 
 export default async function Ficha({ params, searchParams }: {
@@ -19,19 +21,24 @@ export default async function Ficha({ params, searchParams }: {
   const { f, historico, casal } = await noContexto(contaId, acampamento.id, async (tx) => ({
     casal: await carregarCasal(tx, id),
     f: (await tx`select f.*, f.data_nascimento::text as nascimento,
-      (select posicao from app.posicoes() x where x.id = f.id) as posicao from app.pre_ficha f where id = ${id}`)[0],
+      (select posicao from app.posicoes() x where x.id = f.id) as posicao,
+      (select (extract(epoch from atualizada_em))::bigint::text from app.foto_pre_ficha x where x.pre_ficha_id = f.id) as foto from app.pre_ficha f where id = ${id}`)[0],
     historico: await tx`select id, em, tipo, texto, autor from app.pre_ficha_historico where pre_ficha_id = ${id} order by em desc`,
   }));
   if (!f) notFound();
   const tudo: Record<string, string> = { ...f.dados, ...f, data_nascimento: f.nascimento };
-  const texto = (v: string) => (v === "sim" ? "Sim" : v === "nao" ? "Não" : v);
+  // valores internos viram os rótulos do formulário
+  const rotulos: Record<string, [string, string][]> = { estado_civil: ESTADOS_CIVIS, sexo: SEXOS, modalidade: (casal?.modalidades ?? []).map((m) => [m.valor, m.rotulo]) };
+  const texto = (c: string, v: string) => rotulos[c]?.find(([x]) => x === v)?.[1]
+    ?? (v === "sim" ? "Sim" : v === "nao" ? "Não" : c === "data_nascimento" ? v.split("-").reverse().join("/") : v);
   const th = "text-left align-top px-4 py-2 w-56 font-medium text-[var(--ink-soft)]/70";
   return (
     <div data-tela className="max-w-4xl">
       <Titulo texto={f.nome_completo} sub={`${(STATUS as Record<string, string>)[f.status]}${f.posicao ? ` · posição ${f.posicao}` : ""}`}>
+        <Link href={`/${slug}/prefichas/${id}/imprimir`} className="qd-btn qd-btn-ghost text-sm">Imprimir</Link>
         <Link href={`/${slug}/prefichas`} className="qd-btn qd-btn-ghost text-sm">← Fila</Link>
       </Titulo>
-      {erro && <Aviso erro>{erro === "casal" ? "Não foi possível aplicar. Atualize a página e confira os dados." : "Não aplicado. Recusa e fim da fila exigem comentário e a pessoa na fila."}</Aviso>}
+      {erro && <Aviso erro>{erro === "foto" ? "Não foi possível salvar a foto. Escolha outra imagem." : erro === "casal" ? "Não foi possível aplicar. Atualize a página e confira os dados." : "Não aplicado. Recusa e fim da fila exigem comentário e a pessoa na fila."}</Aviso>}
       {podeAgirNaFila(permissoes) && (
         <div className="card p-4 mb-6">
           <form className="flex flex-wrap gap-2 text-sm" action={acao.bind(null, slug, id)}>
@@ -44,8 +51,18 @@ export default async function Ficha({ params, searchParams }: {
           <LinkAcesso slug={slug} id={id} />
         </div>
       )}
+      {(f.foto || podeAgirNaFila(permissoes)) && (
+        <div className="card p-4 mb-6 flex flex-wrap items-start gap-4 text-sm">
+          {f.foto ? <img src={`/${slug}/prefichas/${id}/foto?v=${f.foto}`} alt={`Foto de ${f.nome_completo}`} width={96} height={128} className="rounded-lg object-cover ring-1 ring-black/10" />
+            : <p className="text-[var(--ink-soft)]/70">Sem foto.</p>}
+          {podeAgirNaFila(permissoes) && (<div className="space-y-2">
+            <form action={acaoFoto.bind(null, slug, id)} className="flex flex-wrap items-end gap-2"><CampoFoto rotulo={f.foto ? "Trocar a foto " : "Enviar foto "} required /><button className="btn-primary px-4 py-2">Salvar foto</button></form>
+            {f.foto && <form action={acaoFoto.bind(null, slug, id)}><button name="acao" value="remover" className="btn-danger-link">Remover foto</button></form>}
+          </div>)}
+        </div>
+      )}
       <Tabela titulo="Dados">
-        {CAMPOS.filter(([c]) => tudo[c as string]).map(([c, r]) => <tr key={c as string}><th className={th}>{r as string}</th><td className={TD}>{texto(tudo[c as string])}</td></tr>)}
+        {CAMPOS.filter(([c]) => tudo[c as string]).map(([c, r]) => <tr key={c as string}><th className={th}>{r as string}</th><td className={TD}>{texto(c as string, tudo[c as string])}</td></tr>)}
         </Tabela>
       <Conjuge slug={slug} id={id} dados={casal} editar={podeAgirNaFila(permissoes)} />
       <Tabela titulo="Histórico" colunas={["Quando", "O quê", "Detalhe"]}>

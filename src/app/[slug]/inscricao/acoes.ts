@@ -2,6 +2,7 @@
 import { headers } from "next/headers";
 import { db, noContexto } from "@/lib/db";
 import { novoCodigo } from "@/lib/link";
+import { limparJpeg } from "@/lib/foto.mjs";
 import { validar, type Modalidade } from "@/lib/prefichas.mjs";
 import { CERTIDAO_MAX, conferirCasal, tipoCertidao, vincularPorCpf } from "@/lib/casais.mjs";
 
@@ -48,12 +49,20 @@ export async function enviar(slug: string, anterior: Estado, dados: FormData): P
       if (Object.keys(c.erros).length) return volta({ erros: c.erros, aviso: "Confira os campos marcados." });
     }
 
+    const envio = dados.get("foto");
+    let foto: Buffer | null = null;
+    if (envio instanceof File && envio.size) {
+      foto = envio.size <= 300 * 1024 ? limparJpeg(Buffer.from(await envio.arrayBuffer())) : null;
+      if (!foto) return volta({ erros: { foto: "Não consegui usar essa foto. Escolha outra ou envie sem foto." }, aviso: "Confira os campos marcados." });
+    }
+
     const { nome_completo, data_nascimento, telefone, email, cidade, uf, modalidade, ...resto } = valores;
     const { codigo, hash } = novoCodigo();
     const [nova] = await tx`insert into app.pre_ficha
       (acampamento_id, modalidade, nome_completo, data_nascimento, telefone, email, cidade, uf, dados, termos_aceitos, acesso_hash)
       values (${camp.id}, ${modalidade}, ${nome_completo}, ${data_nascimento}, ${telefone}, ${email}, ${cidade}, ${uf},
               ${tx.json(resto)}, ${tx.json(termos)}, ${hash}) returning id`;
+    if (foto) await tx`insert into app.foto_pre_ficha (acampamento_id, pre_ficha_id, dados) values (${camp.id}, ${nova.id}, ${foto})`;
     if (casal) {
       if (certidao) await tx`insert into app.certidao (acampamento_id, pre_ficha_id, tipo, conteudo) values (${camp.id}, ${nova.id}, ${certidao.tipo}, ${certidao.conteudo})`;
       await vincularPorCpf(tx, nova.id, valores.conjuge_cpf);

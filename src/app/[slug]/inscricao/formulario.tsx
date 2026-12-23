@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useState } from "react";
+import { CampoFoto } from "../../foto-campo";
 import { PreencherPorCep } from "../../cep";
 import { CAMPOS, type Modalidade } from "@/lib/prefichas.mjs";
 import { enviar, type Estado } from "./acoes";
@@ -38,6 +39,7 @@ export function Formulario({ slug, modalidades, termos }: { slug: string; modali
       {casais && (<label>Certidão de casamento religioso (PDF, JPG ou PNG, até 4 MB)
         <input type="file" name="certidao" accept="application/pdf,image/jpeg,image/png" />
         {e.erros?.certidao && <span className="erro">{e.erros.certidao}</span>}</label>)}
+      <CampoFoto rotulo="Sua foto (opcional; só a equipe do acampamento vê)" erro={e.erros?.foto} />
       <PreencherPorCep />
       {termos.map((t, i) => (
         <label key={i} className="termo"><input type="checkbox" name={`aceite_${i}`} defaultChecked={v[`aceite_${i}`] === "on"} required /> {t}</label>

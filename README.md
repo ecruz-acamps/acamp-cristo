@@ -178,3 +178,8 @@ entram na sugestão automática. Equipe ou casa movida à mão é mantida nas pr
 
 - **Esqueci minha senha:** preencha `URL_PUBLICA` e as variáveis `SMTP_*` no `.env` (veja `.env.example`) e rode `./instalar.sh`. No Gmail use uma senha de app. Sem isso a tela orienta a falar com o administrador.
 - **Auditoria:** menu Auditoria, só para o administrador geral.
+
+## Fotos e ficha impressa
+
+- **Foto:** opcional na inscrição; a equipe envia, troca ou remove no detalhe da pré-ficha. No Quadrante aparece para quem tem o mesmo CPF; sem ela, vale a selfie da ficha online.
+- **Impressão:** botão Imprimir no detalhe da pré-ficha. O cabeçalho se ajusta em Configurações → Geral (sem logotipo).

@@ -5,3 +5,5 @@ export function digitos(v?: string): string;
 export function idadeEm(nascimento: string, hoje?: Date): number | null;
 export function compativel(mod: Modalidade, idade: number, estadoCivil: string): boolean;
 export function validar(entrada: Record<string, unknown>, modalidades: Modalidade[], qtdTermos: number): { valores: Record<string, string>; erros: Record<string, string> };
+export const ESTADOS_CIVIS: [string, string][];
+export const SEXOS: [string, string][];
