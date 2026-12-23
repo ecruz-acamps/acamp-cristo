@@ -5,7 +5,7 @@ Sistema único e multi-tenant para gerenciar acampamentos.
 | Etapa | Módulo | Situação |
 |---|---|---|
 | 1 | Fundação: acampamentos, login, perfis, auditoria, isolamento | pronta (primeira versão) |
-| 2 | Pré-fichas | a fazer |
+| 2 | Pré-fichas | primeira versão: formulário público (`/<acampamento>/inscricao`), fila, status, recusas e histórico |
 | 3 | Núcleos | a fazer |
 | 4 | Quadrante | a fazer |
 | 5 | Estatuto (opcional por acampamento) | a fazer |
@@ -31,7 +31,10 @@ A aplicação escuta em `127.0.0.1:3000`; publique pelo túnel Cloudflare.
 
 ## Ainda falta
 
-Troca e recuperação de senha, remoção de perfis e usuários, edição de perfis, backup.
+Nas pré-fichas: importar a fila antiga, conta do participante, casais e preferência de cônjuge, núcleos,
+edições e tribos, fotos, certidão, avisos (WhatsApp/push), impressão e edição de modalidades e termos.
+
+Na fundação: Troca e recuperação de senha, remoção de perfis e usuários, edição de perfis, backup.
 
 ## Testes
 
