@@ -5,13 +5,14 @@ import { noContexto } from "@/lib/db";
 import { acao } from "./acoes";
 
 const Tipo = ({ v }: { v: string }) => <input type="hidden" name="acao" value={v} />;
+const ABAS = [["geral", "Geral"], ["termos", "Termos"], ["perguntas", "Perguntas da inscrição"], ["modalidades", "Modalidades"], ["tribos", "Tribos"], ["setores", "Setores"]];
 const protegidos = ["LÍDERES", "EVANGELIZAÇÃO", "CONDUÇÃO/PREGADOR"];
 
 export default async function Configuracoes({ params, searchParams }: {
-  params: Promise<{ slug: string }>; searchParams: Promise<{ ok?: string; erro?: string }>;
+  params: Promise<{ slug: string }>; searchParams: Promise<{ ok?: string; erro?: string; aba?: string }>;
 }) {
   const { slug } = await params;
-  const { ok, erro } = await searchParams;
+  const { ok, erro, aba: pedida } = await searchParams;
   const { contaId, acampamento } = await exigirAcesso(slug, "configuracao.gerenciar");
   const d = await noContexto(contaId, acampamento.id, async (tx) => ({
     perguntas: await tx`select id, ordem, titulo, tipo, obrigatoria, opcoes, permite_outra, ativa from app.pergunta_servir order by ativa desc, ordem, titulo`,
@@ -21,88 +22,138 @@ export default async function Configuracoes({ params, searchParams }: {
     setores: await tx`select id, nome, ordem from app.setor order by ordem, nome`,
   }));
   const enviar = acao.bind(null, slug);
-  const sexo = (v?: string | null) => (<select name="sexo" defaultValue={v ?? ""} aria-label="Sexo">
+  const aba = ABAS.find(([id]) => id === pedida)?.[0] ?? "geral";
+  const salvar = "btn-primary px-4 py-2 text-sm", mini = "btn-link px-3 text-sm", perigo = "text-sm text-[var(--signal)] px-2";
+  const rotulo = "block text-sm font-medium", nota = "text-sm text-[var(--ink-soft)]/80 mb-3", marca = "flex items-center gap-2 text-sm";
+  const sexo = (v?: string | null) => (<select name="sexo" defaultValue={v ?? ""} aria-label="Sexo" className="input w-36">
     <option value="">Todos</option><option value="masculino">Só homens</option><option value="feminino">Só mulheres</option></select>);
-  return (<>
-    <p><Link href={`/${slug}`}>← {d.camp.nome}</Link></p>
-    <h1>Configurações</h1>
-    {ok && <p><strong>Salvo.</strong></p>}
-    {erro && <p className="erro">Não foi possível salvar. Confira os campos; nomes não podem repetir e o que já está em uso não pode ser apagado.</p>}
 
-    <h2>Geral</h2>
-    <form className="col" action={enviar}><Tipo v="geral" />
-      <label>Nome do acampamento<input name="nome" defaultValue={d.camp.nome} required maxLength={120} /></label>
-      <label>Recusas seguidas para ir ao fim da fila<input name="recusas" type="number" min={1} max={20} required defaultValue={d.camp.recusas_para_fim} /></label>
-      <button>Salvar</button></form>
+  return (
+    <div data-tela className="max-w-3xl">
+      <h1 className="page-title mb-6">Configurações</h1>
+      <nav aria-label="Seções das configurações" className="flex flex-wrap gap-x-5 gap-y-1 mb-6 text-sm border-b border-[var(--line)]">
+        {ABAS.map(([id, nome]) => (
+          <Link key={id} href={`/${slug}/configuracoes?aba=${id}`} aria-current={id === aba ? "page" : undefined}
+            className={`-mb-px whitespace-nowrap border-b-2 px-1 pb-2 ${id === aba ? "border-[var(--sky)] font-medium text-[var(--ink)]" : "border-transparent text-[var(--ink-soft)]/70 hover:text-[var(--ink)]"}`}>
+            {nome}
+          </Link>
+        ))}
+      </nav>
+      {ok && <p role="status" className="mb-4 rounded-lg border border-green-600/40 bg-green-600/10 px-4 py-2 text-sm text-green-800">✓ Salvo.</p>}
+      {erro && <p role="alert" className="card p-3 mb-4 text-sm text-[var(--signal)]">Não foi possível salvar. Confira os campos; nomes não podem repetir e o que já está em uso não pode ser apagado.</p>}
 
-    <h2>Termos da inscrição</h2>
-    <p>Separe cada termo com uma linha em branco. Quem se inscreve precisa aceitar todos. Inscrições antigas guardam o texto que aceitaram.</p>
-    <form action={enviar}><Tipo v="termos" />
-      <textarea name="termos" rows={14} required style={{ width: "100%", boxSizing: "border-box" }} defaultValue={(d.camp.termos as string[]).join("\n\n")} />
-      <button>Salvar termos</button></form>
-    <h2>Termos da ficha online</h2>
-    <p><small>Um parágrafo por termo, separados por linha em branco. Cada um pede um “Li e concordo”.</small></p>
-    <form action={enviar}><Tipo v="termos_ficha" />
-      <textarea name="termos" rows={10} required style={{ width: "100%", boxSizing: "border-box" }} defaultValue={(d.camp.termos_ficha as string[]).join("\n\n")} />
-      <button>Salvar termos da ficha</button></form>
+      {aba === "geral" && (
+        <form className="card p-4 grid gap-3 max-w-xl" action={enviar}><Tipo v="geral" />
+          <label className={rotulo}>Nome do acampamento<input className="input mt-1" name="nome" defaultValue={d.camp.nome} required maxLength={120} /></label>
+          <label className={rotulo}>Recusas seguidas para ir ao fim da fila<input className="input mt-1 w-32" name="recusas" type="number" min={1} max={20} required defaultValue={d.camp.recusas_para_fim} /></label>
+          <button className={`${salvar} justify-self-start`}>Salvar</button>
+        </form>
+      )}
 
-    <h2>Perguntas da inscrição de servos</h2>
-    <p><small>Nome, CPF, celular, casamento e disponibilidade são sempre perguntados. Nas perguntas de escolha, uma opção por linha.</small></p>
-    {[...d.perguntas, null].map((q) => (
-      <details key={q?.id ?? "nova"}><summary>{q ? `${q.ordem}. ${q.titulo}${q.ativa ? "" : " (desativada)"}` : "Nova pergunta"}</summary>
-        <form className="col" action={enviar}><Tipo v="pergunta" /><input type="hidden" name="id" value={q?.id ?? ""} />
-          <label>Pergunta<input name="titulo" required maxLength={200} defaultValue={q?.titulo ?? ""} /></label>
-          <label>Tipo<select name="tipo" defaultValue={q?.tipo ?? "TEXTO_CURTO"}>{Object.entries(TIPOS).map(([v, r]) => <option key={v} value={v}>{r}</option>)}</select></label>
-          <label>Ordem<input name="ordem" inputMode="numeric" defaultValue={q?.ordem ?? 100} /></label>
-          <label>Opções<textarea name="opcoes" rows={4} defaultValue={((q?.opcoes as string[]) ?? []).join("\n")} /></label>
-          <label className="termo"><input type="checkbox" name="obrigatoria" value="1" defaultChecked={q?.obrigatoria} /> Obrigatória</label>
-          <label className="termo"><input type="checkbox" name="permiteOutra" value="1" defaultChecked={q?.permite_outra} /> Permitir “Outra”</label>
-          <label className="termo"><input type="checkbox" name="ativa" value="1" defaultChecked={q?.ativa ?? true} /> Ativa</label>
-          <button>Salvar pergunta</button></form></details>))}
-    <h2>Modalidades</h2>
-    <p><small>Ordem das colunas: nome, idade mínima, idade máxima, posição na lista, sexo.</small></p>
-    {d.modalidades.map((m) => (
-      <form key={m.valor} action={enviar}><Tipo v="modalidade" /><input type="hidden" name="valor" value={m.valor} />
-        <input name="rotulo" defaultValue={m.rotulo} required maxLength={40} size={10} aria-label="Nome" />{" "}
-        <input name="min" type="number" min={0} max={200} defaultValue={m.idade_min} required aria-label="Idade mínima" />{" "}
-        <input name="max" type="number" min={0} max={200} defaultValue={m.idade_max} required aria-label="Idade máxima" />{" "}
-        <input name="ordem" type="number" min={0} max={999} defaultValue={m.ordem} aria-label="Posição" />{" "}
-        {sexo(m.sexo)} <label style={{ display: "inline" }}><input type="checkbox" name="ativa" defaultChecked={m.ativa} /> aberta</label>{" "}
-        <button>Salvar</button></form>
-    ))}
-    <form action={enviar}><Tipo v="novamodalidade" />
-      <input name="rotulo" placeholder="Nova modalidade" required maxLength={40} size={16} />{" "}
-      <input name="min" type="number" min={0} max={200} placeholder="Mín." required />{" "}
-      <input name="max" type="number" min={0} max={200} placeholder="Máx." required />{" "}
-      {sexo()} <button>Incluir</button></form>
+      {aba === "termos" && (<>
+        <form className="card p-4 mb-4" action={enviar}><Tipo v="termos" />
+          <h2 className="font-medium text-[var(--ink)] mb-1">Termos da inscrição</h2>
+          <p className={nota}>Separe cada termo com uma linha em branco. Quem se inscreve precisa aceitar todos. Inscrições antigas guardam o texto que aceitaram.</p>
+          <textarea name="termos" aria-label="Termos da inscrição" rows={14} required className="input mb-3" defaultValue={(d.camp.termos as string[]).join("\n\n")} />
+          <button className={salvar}>Salvar termos</button>
+        </form>
+        <form className="card p-4" action={enviar}><Tipo v="termos_ficha" />
+          <h2 className="font-medium text-[var(--ink)] mb-1">Termos da ficha online</h2>
+          <p className={nota}>Um parágrafo por termo, separados por linha em branco. Cada um pede um “Li e concordo”.</p>
+          <textarea name="termos" aria-label="Termos da ficha online" rows={10} required className="input mb-3" defaultValue={(d.camp.termos_ficha as string[]).join("\n\n")} />
+          <button className={salvar}>Salvar termos da ficha</button>
+        </form>
+      </>)}
 
-    <h2>Tribos</h2>
-    <p><small>Tribo inativa fica fora do sorteio.</small></p>
-    {d.tribos.map((t) => (
-      <div key={t.id}>
-        <form action={enviar} style={{ display: "inline" }}><Tipo v="tribo" /><input type="hidden" name="id" value={t.id} />
-          <input name="nome" defaultValue={t.nome} required maxLength={40} aria-label="Nome" />{" "}
-          <input name="cor" type="color" defaultValue={t.cor} aria-label="Cor" />{" "}
-          <label style={{ display: "inline" }}><input type="checkbox" name="ativa" defaultChecked={t.ativa} /> ativa</label>{" "}
-          <button>Salvar</button></form>{" "}
-        <form action={enviar} style={{ display: "inline" }}><Tipo v="apagartribo" /><input type="hidden" name="id" value={t.id} /><button>Apagar</button></form>
-      </div>
-    ))}
-    <form action={enviar}><Tipo v="novatribo" /><input name="nome" placeholder="Nova tribo" required maxLength={40} />{" "}
-      <input name="cor" type="color" defaultValue="#e02020" aria-label="Cor" /> <button>Incluir</button></form>
+      {aba === "perguntas" && (<>
+        <p className={nota}>Nome, CPF, celular, casamento e disponibilidade são sempre perguntados. Nas perguntas de escolha, uma opção por linha.</p>
+        <div className="space-y-3">
+          {[...d.perguntas, null].map((q) => (
+            <details key={q?.id ?? "nova"} className="card p-4">
+              <summary className="cursor-pointer text-sm font-medium">{q ? `${q.ordem}. ${q.titulo}${q.ativa ? "" : " (desativada)"}` : "+ Nova pergunta"}</summary>
+              <form className="mt-3 grid gap-3" action={enviar}><Tipo v="pergunta" /><input type="hidden" name="id" value={q?.id ?? ""} />
+                <label className={rotulo}>Pergunta<input className="input mt-1" name="titulo" required maxLength={200} defaultValue={q?.titulo ?? ""} /></label>
+                <label className={rotulo}>Tipo<select className="input mt-1" name="tipo" defaultValue={q?.tipo ?? "TEXTO_CURTO"}>{Object.entries(TIPOS).map(([v, r]) => <option key={v} value={v}>{r}</option>)}</select></label>
+                <label className={rotulo}>Ordem<input className="input mt-1 w-32" name="ordem" inputMode="numeric" defaultValue={q?.ordem ?? 100} /></label>
+                <label className={rotulo}>Opções<textarea className="input mt-1" name="opcoes" rows={4} defaultValue={((q?.opcoes as string[]) ?? []).join("\n")} /></label>
+                <label className={marca}><input type="checkbox" name="obrigatoria" value="1" defaultChecked={q?.obrigatoria} /> Obrigatória</label>
+                <label className={marca}><input type="checkbox" name="permiteOutra" value="1" defaultChecked={q?.permite_outra} /> Permitir “Outra”</label>
+                <label className={marca}><input type="checkbox" name="ativa" value="1" defaultChecked={q?.ativa ?? true} /> Ativa</label>
+                <button className={`${salvar} justify-self-start`}>Salvar pergunta</button>
+              </form>
+            </details>
+          ))}
+        </div>
+      </>)}
 
-    <h2>Setores</h2>
-    <p><small>Líderes, Evangelização e Condução/Pregador têm regras próprias e não podem ser renomeados nem apagados.</small></p>
-    {d.setores.map((s) => {
-      const fixo = protegidos.includes(s.nome);
-      return (<div key={s.id}>
-        <form action={enviar} style={{ display: "inline" }}><Tipo v="setor" /><input type="hidden" name="id" value={s.id} />
-          <input name="nome" defaultValue={s.nome} required disabled={fixo} maxLength={80} aria-label="Nome" />{" "}
-          <input name="ordem" type="number" min={0} max={999} defaultValue={s.ordem} required aria-label="Posição" />{" "}
-          <button>Salvar</button></form>{" "}
-        {!fixo && <form action={enviar} style={{ display: "inline" }}><Tipo v="apagarsetor" /><input type="hidden" name="id" value={s.id} /><button>Apagar</button></form>}
-      </div>);
-    })}
-    <form action={enviar}><Tipo v="novosetor" /><input name="nome" placeholder="Novo setor" required maxLength={80} /> <button>Incluir</button></form>
-  </>);
+      {aba === "modalidades" && (
+        <div className="card p-4 space-y-3">
+          <p className={nota}>Colunas: nome, idade mínima, idade máxima, posição na lista, sexo.</p>
+          {d.modalidades.map((m) => (
+            <form key={m.valor} action={enviar} className="flex flex-wrap items-center gap-2"><Tipo v="modalidade" /><input type="hidden" name="valor" value={m.valor} />
+              <input className="input w-32" name="rotulo" defaultValue={m.rotulo} required maxLength={40} aria-label="Nome" />
+              <input className="input w-20" name="min" type="number" min={0} max={200} defaultValue={m.idade_min} required aria-label="Idade mínima" />
+              <input className="input w-20" name="max" type="number" min={0} max={200} defaultValue={m.idade_max} required aria-label="Idade máxima" />
+              <input className="input w-20" name="ordem" type="number" min={0} max={999} defaultValue={m.ordem} aria-label="Posição" />
+              {sexo(m.sexo)}
+              <label className={marca}><input type="checkbox" name="ativa" defaultChecked={m.ativa} /> aberta</label>
+              <button className={mini}>Salvar</button>
+            </form>
+          ))}
+          <form action={enviar} className="flex flex-wrap items-center gap-2 border-t border-[var(--line)] pt-3"><Tipo v="novamodalidade" />
+            <input className="input w-40" name="rotulo" placeholder="Nova modalidade" required maxLength={40} />
+            <input className="input w-20" name="min" type="number" min={0} max={200} placeholder="Mín." required />
+            <input className="input w-20" name="max" type="number" min={0} max={200} placeholder="Máx." required />
+            {sexo()}
+            <button className={salvar}>Incluir</button>
+          </form>
+        </div>
+      )}
+
+      {aba === "tribos" && (
+        <div className="card p-4 space-y-3">
+          <p className={nota}>Tribo inativa fica fora do sorteio.</p>
+          {d.tribos.map((t) => (
+            <div key={t.id} className="flex flex-wrap items-center gap-2">
+              <form action={enviar} className="flex flex-wrap items-center gap-2"><Tipo v="tribo" /><input type="hidden" name="id" value={t.id} />
+                <input className="input w-48" name="nome" defaultValue={t.nome} required maxLength={40} aria-label="Nome" />
+                <input name="cor" type="color" defaultValue={t.cor} aria-label="Cor" />
+                <label className={marca}><input type="checkbox" name="ativa" defaultChecked={t.ativa} /> ativa</label>
+                <button className={mini}>Salvar</button>
+              </form>
+              <form action={enviar}><Tipo v="apagartribo" /><input type="hidden" name="id" value={t.id} /><button className={perigo}>Apagar</button></form>
+            </div>
+          ))}
+          <form action={enviar} className="flex flex-wrap items-center gap-2 border-t border-[var(--line)] pt-3"><Tipo v="novatribo" />
+            <input className="input w-48" name="nome" placeholder="Nova tribo" required maxLength={40} />
+            <input name="cor" type="color" defaultValue="#e02020" aria-label="Cor" />
+            <button className={salvar}>Incluir</button>
+          </form>
+        </div>
+      )}
+
+      {aba === "setores" && (
+        <div className="card p-4 space-y-3">
+          <p className={nota}>Líderes, Evangelização e Condução/Pregador têm regras próprias e não podem ser renomeados nem apagados.</p>
+          {d.setores.map((s) => {
+            const fixo = protegidos.includes(s.nome);
+            return (
+              <div key={s.id} className="flex flex-wrap items-center gap-2">
+                <form action={enviar} className="flex flex-wrap items-center gap-2"><Tipo v="setor" /><input type="hidden" name="id" value={s.id} />
+                  <input className="input w-64" name="nome" defaultValue={s.nome} required disabled={fixo} maxLength={80} aria-label="Nome" />
+                  <input className="input w-20" name="ordem" type="number" min={0} max={999} defaultValue={s.ordem} required aria-label="Posição" />
+                  <button className={mini}>Salvar</button>
+                </form>
+                {!fixo && <form action={enviar}><Tipo v="apagarsetor" /><input type="hidden" name="id" value={s.id} /><button className={perigo}>Apagar</button></form>}
+              </div>
+            );
+          })}
+          <form action={enviar} className="flex flex-wrap items-center gap-2 border-t border-[var(--line)] pt-3"><Tipo v="novosetor" />
+            <input className="input w-64" name="nome" placeholder="Novo setor" required maxLength={80} />
+            <button className={salvar}>Incluir</button>
+          </form>
+        </div>
+      )}
+    </div>
+  );
 }

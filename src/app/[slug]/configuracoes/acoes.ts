@@ -75,5 +75,8 @@ export async function acao(slug: string, dados: FormData) {
       return n > 0;
     });
   } catch { ok = false; }
-  redirect(`/${slug}/configuracoes?${ok ? "ok=1" : "erro=1"}`);
+  const tipoEnviado = String(dados.get("acao") ?? "");
+  const aba = ({ termos: "termos", termos_ficha: "termos", pergunta: "perguntas", modalidade: "modalidades", novamodalidade: "modalidades",
+    tribo: "tribos", novatribo: "tribos", apagartribo: "tribos", setor: "setores", novosetor: "setores", apagarsetor: "setores" } as Record<string, string>)[tipoEnviado] ?? "geral";
+  redirect(`/${slug}/configuracoes?aba=${aba}&${ok ? "ok=1" : "erro=1"}`);
 }
