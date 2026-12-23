@@ -24,7 +24,6 @@ export default async function Usuarios({ params, searchParams }: {
   const caixas = (marcadas: string[]) => PERMISSOES.filter(([c]) => podeConceder(permissoes, [c])).map(([c, rotulo]) => (
     <label key={c} className="termo"><input type="checkbox" name="p" value={c} defaultChecked={marcadas.includes(c)} /> {rotulo}</label>));
   return (<>
-    <p><Link href={`/${slug}`}>← {acampamento.nome}</Link></p>
     <h1>Usuários e perfis</h1>
     {ok && <p><strong>Salvo.</strong></p>}
     {erro && <p className="erro">{erro === "gerir" ? "Não foi possível aplicar. Perfil em uso não se apaga; senha só é redefinida para quem existe apenas neste acampamento (mínimo de 10 caracteres)." : "Não foi possível salvar. Confira os dados e o perfil."}</p>}

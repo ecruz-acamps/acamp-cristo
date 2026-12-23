@@ -16,7 +16,6 @@ export default async function Fila({ params, searchParams }: {
     : tx`select p.posicao, f.id, f.nome_completo, f.telefone, f.cidade, f.status, m.rotulo from app.pre_ficha f
          join app.posicoes() p on p.id = f.id join app.modalidade m on m.valor = f.modalidade order by m.ordem, p.posicao`);
   return (<>
-    <p><Link href={`/${slug}`}>← {acampamento.nome}</Link></p>
     <h1>Pré-fichas</h1>
     <p>Formulário público: <Link href={`/${slug}/inscricao`}>/{slug}/inscricao</Link></p>
     <p><Link href="?">Fila</Link>{["confirmado", "participou", "desistiu", "retirado"].map((s) => <span key={s}> · <Link href={`?status=${s}`}>{STATUS[s]}</Link></span>)}</p>

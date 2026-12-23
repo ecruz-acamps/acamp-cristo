@@ -17,7 +17,7 @@ async function acao(dados: FormData) {
 export default async function Conta({ searchParams }: { searchParams: Promise<{ r?: string }> }) {
   const { r } = await searchParams;
   const { email, trocar } = await contaDaSessao();
-  return (<>
+  return (<main>
     {!trocar && <p><Link href="/">← Acampamentos</Link></p>}
     <h1>Minha senha</h1>
     <p>{email}</p>
@@ -30,5 +30,5 @@ export default async function Conta({ searchParams }: { searchParams: Promise<{ 
       <label>Repita a nova senha<input name="repetida" type="password" autoComplete="new-password" minLength={10} required /></label>
       <button>Trocar senha</button>
     </form>
-  </>);
+  </main>);
 }

@@ -26,7 +26,6 @@ export default async function Relatorios({ params, searchParams }: {
   }));
   const lista = coordenacao(d.coord);
   return (<>
-    <p><Link href={`/${slug}`}>← {acampamento.nome}</Link></p>
     <h1>Relatórios</h1>
     <h2>Por edição</h2>
     <p>{d.totais.pessoas} pessoas cadastradas · {d.totais.veteranos} serviram duas vezes ou mais.</p>

@@ -84,3 +84,18 @@ export async function exigirAcesso(slug: string, permissao?: string | string[]) 
   if (permissao && ![permissao].flat().some((x) => pode(permissoes, x))) notFound();
   return { contaId, acampamento, permissoes };
 }
+
+/** Para o menu: não redireciona (as páginas públicas usam o mesmo layout). */
+export async function acessoSeLogado(slug: string) {
+  const t = (await cookies()).get(COOKIE)?.value;
+  const [s] = t ? await db()`select * from app.sessao_dados(${resumo(t)})` : [];
+  if (!s || s.trocar) return null;
+  const acampamento = (await meusAcampamentos(s.conta_id)).find((a) => a.slug === slug);
+  if (!acampamento) return null;
+  const linhas = await noContexto(s.conta_id, acampamento.id, (tx) => tx`
+    select distinct unnest(pf.permissoes) as p from app.pessoa pe
+    join app.pessoa_perfil pp on pp.pessoa_id = pe.id
+    join app.perfil pf on pf.id = pp.perfil_id
+    where pe.conta_id = ${s.conta_id}`);
+  return { nome: acampamento.nome, permissoes: linhas.map((l) => l.p as string) };
+}

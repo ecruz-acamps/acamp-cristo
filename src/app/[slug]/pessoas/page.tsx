@@ -15,7 +15,6 @@ export default async function Pessoas({ params, searchParams }: {
   const pessoas = await noContexto(contaId, acampamento.id, (tx) => tx`select id, nome, celular, cidade, bloqueada_em from app.pessoa
     where nome ilike ${busca} or celular ilike ${busca} order by nome limit 200`);
   return (<>
-    <p><Link href={`/${slug}`}>← {acampamento.nome}</Link></p>
     <h1>Pessoas</h1>
     {erro && <p className="erro">Não foi possível salvar. Confira os campos.</p>}
     <form><input name="q" defaultValue={q} placeholder="Nome ou celular" /> <button>Buscar</button></form>

@@ -18,7 +18,6 @@ export default async function Nucleos({ params, searchParams }: {
   }));
   const enviar = acao.bind(null, slug);
   return (<>
-    <p><Link href={`/${slug}`}>← {acampamento.nome}</Link></p>
     <h1>Núcleos</h1>
     {erro && <p className="erro">Não foi possível salvar. Confira os dados (o nome do núcleo não pode repetir).</p>}
     <form action={enviar}><input type="hidden" name="acao" value="novo" />

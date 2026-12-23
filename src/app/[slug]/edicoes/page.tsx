@@ -17,7 +17,6 @@ export default async function Edicoes({ params, searchParams }: {
     modalidades: await tx`select valor, rotulo from app.modalidade order by ordem`,
   }));
   return (<>
-    <p><Link href={`/${slug}`}>← {acampamento.nome}</Link></p>
     <h1>Edições e tribos</h1>
     <table><thead><tr><th>Edição</th><th>Início</th><th>Pessoas</th><th>Situação</th></tr></thead>
       <tbody>{edicoes.map((e) => <tr key={e.id}><td><Link href={`/${slug}/edicoes/${e.id}`}>{e.numero}º {e.rotulo}</Link></td>
