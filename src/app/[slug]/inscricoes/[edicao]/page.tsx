@@ -1,3 +1,4 @@
+import { ligarConjuges } from "@/lib/conjuges.mjs";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
@@ -28,8 +29,7 @@ export default async function Triagem({ params, searchParams }: {
       parecidas: await tx`select c.id as candidato, p.id::text, p.nome, app.geladeira_ate(p.id)::text as gelo, p.bloqueada_em,
           case when regexp_replace(coalesce(p.cpf,''), '[^0-9]', '', 'g') = c.cpf then 'cpf'
                when app.chave_local(p.nome) = app.chave_local(c.nome) then 'nome' else 'celular' end as motivo,
-          (select string_agg(x.numero || 'º ' || m.rotulo || ' ' || t.nome, ', ') from app.servo s join app.edicao x on x.id = s.edicao_id
-             join app.modalidade m on m.valor = x.modalidade join app.setor t on t.id = s.setor_id where s.pessoa_id = p.id) as historico
+          (select string_agg(h.numero || 'º ' || h.rotulo || ' ' || h.setor, ', ') from app.historico_pessoa(p.id) h) as historico
         from app.candidato c join app.pessoa p on regexp_replace(coalesce(p.cpf,''), '[^0-9]', '', 'g') = c.cpf
           or app.chave_local(p.nome) = app.chave_local(c.nome) or regexp_replace(coalesce(p.celular,''), '[^0-9]', '', 'g') = c.dados->>'celular'
         where c.edicao_id = ${edicao} and c.status = 'PENDENTE' order by 6`,
@@ -44,6 +44,9 @@ export default async function Triagem({ params, searchParams }: {
   const status = sp.status ?? "PENDENTE", q = (sp.q ?? "").trim().toLowerCase();
   const naoFez = (c: Record<string, any>) =>
     c.dados.respostas.some((r: { titulo: string; valor: unknown }) => /fez algum acampamento/i.test(r.titulo) && r.valor === "Não");
+  // casais: liga quem informou o cônjuge que também se inscreveu (celular ou nome)
+  const pares = ligarConjuges(d.candidatos.map((c) => ({ id: c.id as string, nome: c.nome as string, ...(c.dados as object) })));
+  const inscrito = new Map(d.candidatos.map((c) => [c.id as string, c]));
   const conta = (s: string) => d.candidatos.filter((c) => c.status === s).length;
   const abas = [["PENDENTE", `Pendentes (${conta("PENDENTE")})`], ["APROVADO", `Aprovados (${conta("APROVADO")})`],
     ["RECUSADO", `Recusados (${conta("RECUSADO")})`], ["TODOS", `Todos (${d.candidatos.length})`]];
@@ -132,6 +135,9 @@ export default async function Triagem({ params, searchParams }: {
               {bloqueio && <p role="alert" className="rounded bg-red-100 px-3 py-2 text-sm font-medium text-red-800">Há um cadastro bloqueado com estes dados: {bloqueio.nome}.</p>}
               {gelo && <p role="alert" className={alerta}>🧊 {gelo.nome} está na geladeira até {gelo.gelo.split("-").reverse().join("/")}.</p>}
               {impedido && <p role="alert" className={alerta}>⚠ Não fez acampamento. Respondeu “Não” em “Você fez algum acampamento?”.</p>}
+              {pares.has(c.id) && (
+                <p className="text-sm">Cônjuge inscrito: <strong>{inscrito.get(pares.get(c.id)!)?.nome}</strong> ({String(inscrito.get(pares.get(c.id)!)?.status).toLowerCase()})</p>
+              )}
               {c.dados.casado && (
                 <p className="text-sm">Cônjuge informado: {c.dados.conjugeNome}, {c.dados.conjugeCelular} · campista: <strong>{c.dados.conjugeCampista ? "Sim" : "Não"}</strong></p>
               )}

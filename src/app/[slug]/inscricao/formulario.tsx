@@ -1,5 +1,6 @@
 "use client";
 import { useActionState } from "react";
+import { PreencherPorCep } from "../../cep";
 import { CAMPOS, type Modalidade } from "@/lib/prefichas.mjs";
 import { enviar, type Estado } from "./acoes";
 
@@ -26,6 +27,7 @@ export function Formulario({ slug, modalidades, termos }: { slug: string; modali
           </label>
         );
       })}
+      <PreencherPorCep />
       {termos.map((t, i) => (
         <label key={i} className="termo"><input type="checkbox" name={`aceite_${i}`} defaultChecked={v[`aceite_${i}`] === "on"} required /> {t}</label>
       ))}

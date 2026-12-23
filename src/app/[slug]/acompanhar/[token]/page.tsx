@@ -1,3 +1,4 @@
+import { PreencherPorCep } from "../../../cep";
 import { notFound, redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { resumo } from "@/lib/link";
@@ -41,6 +42,7 @@ export default async function Acompanhar({ params, searchParams }: {
       <h2>Seus dados de contato</h2>
       <form className="col" action={salvar}>
         {campos.map(([k, rotulo, obrig]) => <label key={k}>{rotulo}<input name={k} defaultValue={f[k] ?? ""} required={obrig} maxLength={200} /></label>)}
+        <PreencherPorCep />
         <button>Salvar</button>
         {r === "salvo" && <span>Dados atualizados.</span>}
         {r === "erro" && <span className="erro">Confira telefone, e-mail, CEP, cidade e UF.</span>}

@@ -1,6 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import { abrir, enviar, type Aberta } from "./acoes";
+import { PreencherPorCep } from "../../../cep";
 import { CAMISETAS, RESPONSAVEIS, SELFIE_MAX } from "@/lib/ficha-online.mjs";
 
 // reduz a foto no aparelho: lado maior de 800 px em JPEG (também descarta localização e outros metadados)
@@ -88,7 +89,7 @@ export function FichaPublica({ slug, codigo, termos, valor }: { slug: string; co
       {campo("celular", "Celular com DDD", { required: true, inputMode: "tel" })}
       {campo("telefoneFixo", "Telefone fixo", { inputMode: "tel" })}
       {campo("email", "E-mail", { type: "email" })}
-      {campo("cep", "CEP", { inputMode: "numeric" })}
+      {campo("cep", "CEP", { inputMode: "numeric" })}<PreencherPorCep />
       {campo("endereco", "Rua", { required: true })}
       {campo("numero_endereco", "Número", { required: true })}
       {campo("bairro", "Bairro", { required: true })}

@@ -2,7 +2,7 @@
 import { redirect } from "next/navigation";
 import { exigirAcesso } from "@/lib/auth";
 import { noContexto } from "@/lib/db";
-import { definirTribo, encerrar, incluir, retirar } from "@/lib/edicoes.mjs";
+import { definirTribo, encerrar, incluir, reabrir, retirar } from "@/lib/edicoes.mjs";
 
 export async function criar(slug: string, dados: FormData) {
   const { contaId, acampamento } = await exigirAcesso(slug, "prefichas.editar");
@@ -26,6 +26,7 @@ export async function acao(slug: string, edicaoId: string, dados: FormData) {
       else if (tipo === "retirar") feito = await retirar(tx, a, edicaoId, ficha);
       else if (tipo === "tribo") feito = await definirTribo(tx, edicaoId, ficha, String(dados.get("tribo")) || null);
       else if (tipo === "encerrar" && dados.get("confirmo") === "on") feito = await encerrar(tx, a, edicaoId);
+      else if (tipo === "reabrir" && dados.get("confirmo") === "on") feito = await reabrir(tx, a, edicaoId);
       if (feito) await tx`insert into app.auditoria (acampamento_id, conta_id, acao, detalhe)
         values (${a}, ${contaId}, ${"edicao." + tipo}, ${tx.json({ edicao: edicaoId, ficha })})`;
       return feito;

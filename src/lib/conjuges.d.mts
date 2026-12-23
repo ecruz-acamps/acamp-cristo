@@ -1,0 +1,1 @@
+export function ligarConjuges<I extends string | number>(cands: { id: I; nome: string; celular?: string | null; casado?: boolean | null; conjugeNome?: string | null; conjugeCelular?: string | null }[]): Map<I, I>;

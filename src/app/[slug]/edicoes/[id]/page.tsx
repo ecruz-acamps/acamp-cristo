@@ -46,6 +46,14 @@ export default async function Edicao({ params, searchParams }: {
         {d.tribos.map((t) => <span key={t.id} className="card px-3 py-2 flex items-center gap-2"><span className="inline-block h-3 w-3 rounded-full" style={{ background: t.cor }} />{t.nome}: {contar(d.pessoas.filter((p) => p.tribo_id === t.id))}</span>)}
         <span className="card px-3 py-2">Sem tribo: {contar(d.pessoas.filter((p) => !p.tribo_id))}</span>
       </div>
+      {d.e.encerrada_em && pode(permissoes, "*") && (
+        <details className="card p-4 mb-4">
+          <summary className="cursor-pointer text-sm font-medium text-[var(--signal)]">Reabrir missão</summary>
+          <form className="mt-3 space-y-3" action={enviar}><input type="hidden" name="acao" value="reabrir" />
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="confirmo" required /> Os neocampistas voltam a “Confirmado” e os servos deixam de contar como quem já serviu nesta missão.</label>
+            <button className="btn-primary px-4 py-2 text-sm">Reabrir</button></form>
+        </details>
+      )}
       <Tabela colunas={["Nome", "Tribo", ""]}>
         {d.pessoas.map((p) => (
           <tr key={p.id}>
@@ -70,7 +78,7 @@ export default async function Edicao({ params, searchParams }: {
         <details className="card p-4">
           <summary className="cursor-pointer text-sm font-medium text-[var(--signal)]">Encerrar edição</summary>
           <form className="mt-3 space-y-3" action={enviar}><input type="hidden" name="acao" value="encerrar" />
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="confirmo" required /> Todos os confirmados passam a “Já participou”. Não dá para reabrir.</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="confirmo" required /> Todos os confirmados passam a “Já participou”. Só o administrador geral consegue reabrir.</label>
             <button className="btn-primary px-4 py-2 text-sm">Encerrar</button></form>
         </details>
       </>)}

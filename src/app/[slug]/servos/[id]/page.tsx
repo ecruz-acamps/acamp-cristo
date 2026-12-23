@@ -39,7 +39,7 @@ export default async function Quadrante({ params, searchParams }: {
         join app.pessoa p on p.id = s.pessoa_id join app.setor t on t.id = s.setor_id where s.edicao_id = ${ref} order by t.ordem, t.nome, p.nome` : [],
       setores: await tx`select id, nome from app.setor order by ordem, nome`,
       servos: await tx`select s.id, s.setor_id, s.funcao, s.status, s.confirmado, s.motivo, s.ordem, p.id as pessoa_id, p.nome, p.celular, p.camiseta, s.cerco_hora, coalesce(g.pago, false) as pago,
-          (select count(*)::int from app.servo x where x.pessoa_id = p.id) as missoes,
+          app.missoes_de(p.id) as missoes,
           case when q.setor_id = s.setor_id and q.vezes >= 2 then q.vezes end as repetido,
           case when s.status = 'ATIVO' and ${!e.encerrada_em} then (select string_agg(i.texto, ' ') from app.impedimentos(p.id, s.edicao_id) i) end as impedimento
         from app.servo s join app.pessoa p on p.id = s.pessoa_id left join app.setor_seguido() q on q.pessoa_id = p.id left join app.servo_pagamento g on g.servo_id = s.id

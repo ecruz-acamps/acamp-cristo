@@ -18,6 +18,9 @@ export default async function Usuarios({ params, searchParams }: {
     vinculos: await tx`select pessoa_id, perfil_id from app.pessoa_perfil`,
     semLogin: await tx`select id, nome from app.pessoa where conta_id is null order by nome`,
     perfis: await tx`select id, nome, permissoes from app.perfil order by nome`,
+    missoes: await tx`select e.id, e.numero || 'º ' || m.rotulo as nome, e.encerrada_em from app.edicao e join app.modalidade m on m.valor = e.modalidade
+      order by (e.encerrada_em is not null), m.ordem, e.numero desc`,
+    liberadas: await tx`select pessoa_id, edicao_id from app.pessoa_edicao`,
   }));
   const enviar = gerir.bind(null, slug);
   const concedo = d.perfis.filter((p) => podeConceder(permissoes, p.permissoes));
@@ -43,6 +46,11 @@ export default async function Usuarios({ params, searchParams }: {
                   <div className="flex flex-wrap gap-3">{meus.map((p) => <form key={p.id} action={enviar}><Oculto acao="tirarperfil" pessoa={u.id} perfil={p.id} /><button className="btn-link text-sm">Tirar perfil {p.nome}</button></form>)}</div>
                   <form action={enviar} className="flex flex-wrap gap-2"><Oculto acao="senha" pessoa={u.id} />
                     <input name="senha" type="password" placeholder="Senha provisória" aria-label="Senha provisória" minLength={10} autoComplete="new-password" required className="input w-56" /><button className="btn-link px-2 text-sm">Redefinir senha</button></form>
+                  {permissoes.includes("*") && !meus.some((p) => p.permissoes.includes("*")) && d.missoes.length > 0 && (
+                    <form action={enviar} className="space-y-1.5"><Oculto acao="missoes" pessoa={u.id} />
+                      <p className="text-sm font-medium">Missões que enxerga <span className="font-normal text-xs text-[var(--ink-soft)]/70">(nenhuma marcada = todas)</span></p>
+                      <div className="flex flex-wrap gap-x-4 gap-y-1">{d.missoes.map((m) => <label key={m.id} className="flex items-center gap-2 text-sm"><input type="checkbox" name="m" value={m.id} defaultChecked={d.liberadas.some((l) => l.pessoa_id === u.id && l.edicao_id === m.id)} /> {m.nome}{m.encerrada_em ? " (encerrada)" : ""}</label>)}</div>
+                      <button className="btn-link text-sm">Salvar missões</button></form>)}
                   <form action={enviar}><Oculto acao="remover" pessoa={u.id} /><button className={perigo}>Remover acesso</button></form>
                 </div>
               )}

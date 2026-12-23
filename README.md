@@ -160,3 +160,10 @@ Em Edições → Quadrante → **Evangelização**. Antes, abra "Cidades vizinha
 Marque quem tem carro, sugira as equipes, ajuste à mão, sorteie as casas, feche a distribuição e imprima.
 Entram os servos ativos do setor EVANGELIZAÇÃO e todos os campistas da edição. Coordenador, auxiliar e apoio não
 entram na sugestão automática. Equipe ou casa movida à mão é mantida nas próximas sugestões e sorteios.
+
+## Missões liberadas, reabertura, cartões e CEP
+
+- **Missões liberadas:** em Usuários, o administrador geral marca as missões que cada pessoa enxerga. Sem nenhuma marcada, ela vê todas. O histórico de cada servo continua completo.
+- **Reabrir missão:** só o administrador geral. Os neocampistas voltam a “Confirmado”.
+- **Cartão da ficha online:** quando a pessoa desiste ou sai da missão, o cartão volta a “não preenchida”, com a mesma contra-senha.
+- **CEP:** os formulários completam rua, bairro e cidade (ViaCEP e, se falhar, BrasilAPI). O servidor precisa de saída para a internet.

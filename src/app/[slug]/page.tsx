@@ -22,6 +22,19 @@ export default async function Painel({ params }: { params: Promise<{ slug: strin
     from app.edicao e join app.modalidade m on m.valor = e.modalidade
       left join app.servo s on s.edicao_id = e.id left join app.servo_pagamento g on g.servo_id = s.id
     group by e.id, m.rotulo, m.ordem order by (e.encerrada_em is not null), m.ordem, e.numero desc`);
+  // atalho do controle por núcleo: missões abertas, com o que já chegou e o que falta
+  const nucleos = !pode(permissoes, "prefichas.editar") ? [] : await noContexto(contaId, acampamento.id, (tx) => tx`
+    select e.id, e.numero || 'º ' || m.rotulo as nome,
+      (select count(*)::int from app.participacao p where p.edicao_id = e.id)
+        + (select count(*)::int from app.ficha_online f where f.edicao_id = e.id and f.status in ('ENVIADA','DEVOLVIDA')) as recebidas,
+      (select count(*)::int from app.ficha_online f where f.edicao_id = e.id and f.status in ('ENVIADA','DEVOLVIDA')) as conferir
+    from app.edicao e join app.modalidade m on m.valor = e.modalidade where e.encerrada_em is null order by m.ordem, e.numero desc`);
+  const atalho = nucleos.length > 0 && (
+    <div className="card mt-6 px-4 py-3">
+      <h2 className="text-sm font-medium text-ink mb-1">Controle por núcleo</h2>
+      {nucleos.map((n) => <p key={n.id} className="text-sm"><Link className="btn-link" href={`/${slug}/fichas/${n.id}/nucleos`}>{n.nome}</Link> <span className="text-ink-soft">{n.recebidas} {n.recebidas === 1 ? "ficha recebida" : "fichas recebidas"}{n.conferir ? `, ${n.conferir} a conferir` : ""}</span></p>)}
+    </div>
+  );
   const escolhida = (await cookies()).get("edicao")?.value;
   const e = edicoes.find((x) => x.id === escolhida) ?? edicoes[0];
   const horas = !e ? [] : await noContexto(contaId, acampamento.id, (tx) => tx`select cerco_hora as h, count(*)::int as n from app.servo
@@ -32,6 +45,7 @@ export default async function Painel({ params }: { params: Promise<{ slug: strin
   const dois = (n: number) => String(n % 24).padStart(2, "0");
   if (!e) return (<>
     <h1>{acampamento.nome}</h1>
+    {atalho}
     <ul className="blocos">{itens.map(([rota, texto]) => <li key={rota}><Link href={`/${slug}/${rota}`}>{texto}</Link></li>)}</ul>
     {!itens.length && <p>Seu login ainda não tem nenhum módulo liberado. Fale com o administrador.</p>}
   </>);
@@ -70,5 +84,6 @@ export default async function Painel({ params }: { params: Promise<{ slug: strin
         </div>
       </div>
     )}
+    {atalho}
   </div>);
 }

@@ -10,8 +10,7 @@ export async function incluir(tx, a, edicaoId, fichaId) {
   const e = await aberta(tx, edicaoId);
   const [f] = e ? await tx`select id, modalidade, status from app.pre_ficha where id = ${fichaId} for no key update` : [];
   if (!f || f.modalidade !== e.modalidade || !["aguardando", "em_contato", "confirmado"].includes(f.status)) return false;
-  const [outra] = await tx`select 1 from app.participacao p join app.edicao x on x.id = p.edicao_id
-    where p.pre_ficha_id = ${fichaId} and x.encerrada_em is null`;
+  const [{ outra }] = await tx`select app.em_edicao_aberta(${fichaId}) as outra`;
   if (outra) return false; // já está nesta ou em outra edição aberta
   await tx`insert into app.participacao (acampamento_id, edicao_id, pre_ficha_id) values (${a}, ${edicaoId}, ${fichaId})`;
   await tx`update app.pre_ficha set status = 'confirmado', recusas_seguidas = 0 where id = ${fichaId}`;
@@ -44,5 +43,19 @@ export async function encerrar(tx, a, edicaoId) {
     await anotar(tx, a, id, `Participou da edição ${e.numero}`);
   }
   await tx`update app.edicao set encerrada_em = now() where id = ${edicaoId}`;
+  return true;
+}
+
+/** Reabre a missão: quem "participou" dela volta a confirmado (o banco só deixa o administrador geral). */
+export async function reabrir(tx, a, edicaoId) {
+  const [e] = await tx`select numero from app.edicao where id = ${edicaoId} and encerrada_em is not null for update`;
+  if (!e) return false;
+  await tx`update app.edicao set encerrada_em = null where id = ${edicaoId}`;
+  const fichas = await tx`select f.id from app.participacao p join app.pre_ficha f on f.id = p.pre_ficha_id
+    where p.edicao_id = ${edicaoId} and f.status = 'participou'`;
+  for (const { id } of fichas) {
+    await tx`update app.pre_ficha set status = 'confirmado' where id = ${id}`;
+    await anotar(tx, a, id, `Edição ${e.numero} reaberta`);
+  }
   return true;
 }

@@ -24,9 +24,19 @@ export async function gerir(slug: string, dados: FormData) {
         if (hash) n = (await tx`select app.senha_redefinir(${pessoa}, ${hash}) as ok`)[0].ok ? 1 : 0;
       } else if (tipo === "tirarperfil") {
         if (await alvo()) n = (await tx`delete from app.pessoa_perfil where pessoa_id = ${pessoa} and perfil_id = ${t("perfil")}`).count;
+      } else if (tipo === "missoes") {
+        // só o administrador geral diz quais missões cada um vê
+        const marcadas = dados.getAll("m").map(String).filter((x) => /^[0-9a-f-]{36}$/.test(x));
+        if (permissoes.includes("*") && await alvo()) {
+          await tx`delete from app.pessoa_edicao where pessoa_id = ${pessoa}`;
+          if (marcadas.length) await tx`insert into app.pessoa_edicao (acampamento_id, pessoa_id, edicao_id)
+            select ${a}, ${pessoa}, id from app.edicao where id in ${tx(marcadas)}`;
+          n = 1;
+        }
       } else if (tipo === "remover") {
         if (await alvo()) {
           await tx`delete from app.pessoa_perfil where pessoa_id = ${pessoa}`;
+          await tx`delete from app.pessoa_edicao where pessoa_id = ${pessoa}`;
           n = (await tx`update app.pessoa set conta_id = null where id = ${pessoa}`).count;
         }
       } else if (tipo === "perfil" || tipo === "novoperfil" || tipo === "apagarperfil") {

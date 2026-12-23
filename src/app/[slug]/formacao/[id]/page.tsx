@@ -23,7 +23,7 @@ export default async function Formacao({ params, searchParams }: {
     if (!e) return null;
     return { e, setores: await tx`select nome from app.setor order by nome`, servos: await tx`select s.id, s.funcao, s.formacao1, s.formacao2, s.formacao3, s.motivo_falta1, s.motivo_falta2,
         s.motivo_falta3, p.nome, p.camiseta, t.nome as setor, g.forma, g.valor, g.pago,
-        (select count(*)::int from app.servo x where x.pessoa_id = p.id) as missoes
+        app.missoes_de(p.id) as missoes
       from app.servo s join app.pessoa p on p.id = s.pessoa_id join app.setor t on t.id = s.setor_id
       left join app.servo_pagamento g on g.servo_id = s.id
       where s.edicao_id = ${id} and s.status = 'ATIVO' order by t.ordem, p.nome` };

@@ -20,9 +20,7 @@ export default async function Pessoa({ params, searchParams }: {
     const [g] = await tx`select to_char(app.geladeira_ate(${id}), 'DD/MM/YYYY') as ate, to_char(app.hoje(), 'YYYY-MM-DD') as hoje`;
     // só o administrador lê os registros (e o motivo); os demais recebem a lista vazia
     const registros = await tx`select to_char(ate, 'DD/MM/YYYY') as ate, motivo, solicitado_por, retirada_em from app.geladeira where pessoa_id = ${id} order by criada_em desc`;
-    return { p, g, registros, serviu: await tx`select e.numero, m.rotulo, t.nome as setor, s.funcao, s.status from app.servo s
-      join app.edicao e on e.id = s.edicao_id join app.modalidade m on m.valor = e.modalidade
-      join app.setor t on t.id = s.setor_id where s.pessoa_id = ${id} order by m.ordem, e.numero desc` };
+    return { p, g, registros, serviu: await tx`select numero, rotulo, setor, funcao, status from app.historico_pessoa(${id}) order by numero desc` };
   });
   if (!d) notFound();
   const editar = pode(permissoes, "quadrante.editar"), admin = pode(permissoes, "*");

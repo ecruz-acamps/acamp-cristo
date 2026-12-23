@@ -13,7 +13,7 @@ export default async function Pessoas({ params, searchParams }: {
   const { contaId, acampamento, permissoes } = await exigirAcesso(slug, ["quadrante.ver", "quadrante.editar"]);
   const termo = q.trim(), busca = `%${termo.replace(/[\\%_]/g, "\\$&")}%`;
   const pessoas = await noContexto(contaId, acampamento.id, (tx) => tx`select p.id, p.nome, p.cidade, p.bloqueada_em,
-      to_char(app.geladeira_ate(p.id), 'DD/MM/YYYY') as gelo, (select count(*)::int from app.servo s where s.pessoa_id = p.id) as missoes
+      to_char(app.geladeira_ate(p.id), 'DD/MM/YYYY') as gelo, app.missoes_de(p.id) as missoes
     from app.pessoa p where ${termo === ""} or p.nome ilike ${busca} or p.celular ilike ${busca}
     order by ${termo ? tx`p.nome` : tx`missoes desc, p.nome`} limit ${termo ? 200 : 30}`);
   const th = "text-left px-4 py-2", td = "px-4 py-2";
