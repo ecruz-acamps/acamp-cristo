@@ -1,0 +1,29 @@
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: acamp
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes: [dados:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "acamp"]
+      interval: 5s
+      retries: 20
+  migrar:
+    build: .
+    command: npm run migrar
+    environment:
+      DATABASE_ADMIN_URL: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/acamp
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?}
+    depends_on: { db: { condition: service_healthy } }
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://acamp_app:${APP_DB_PASSWORD}@db:5432/acamp
+      COOKIE_INSEGURO: ${COOKIE_INSEGURO:-0}
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: { migrar: { condition: service_completed_successfully } }
+volumes:
+  dados:

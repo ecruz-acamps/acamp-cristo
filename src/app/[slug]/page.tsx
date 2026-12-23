@@ -1,0 +1,16 @@
+import Link from "next/link";
+import { exigirAcesso } from "@/lib/auth";
+import { MODULOS, pode } from "@/lib/permissoes.mjs";
+
+export default async function Painel({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const { acampamento, permissoes } = await exigirAcesso(slug);
+  return (<>
+    <p><Link href="/">← Acampamentos</Link></p>
+    <h1>{acampamento.nome}</h1>
+    <ul>
+      {MODULOS.filter((m) => pode(permissoes, `${m.chave}.ver`)).map((m) => <li key={m.chave}>{m.nome} <small>(em construção)</small></li>)}
+      {pode(permissoes, "usuarios.gerenciar") && <li><Link href={`/${slug}/usuarios`}>Usuários e perfis</Link></li>}
+    </ul>
+  </>);
+}

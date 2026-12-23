@@ -1,0 +1,30 @@
+"use server";
+import { redirect } from "next/navigation";
+import { exigirAcesso } from "@/lib/auth";
+import { noContexto } from "@/lib/db";
+import { podeConceder } from "@/lib/permissoes.mjs";
+import { gerarHash } from "@/lib/senha.mjs";
+
+export async function adicionar(slug: string, dados: FormData) {
+  const { contaId, acampamento, permissoes } = await exigirAcesso(slug, "usuarios.gerenciar");
+  const nome = String(dados.get("nome")).trim();
+  const email = String(dados.get("email")).trim().toLowerCase();
+  const senha = String(dados.get("senha"));
+  const perfilId = String(dados.get("perfil"));
+  if (!nome || !email.includes("@") || senha.length < 10) redirect(`/${slug}/usuarios?erro=dados`);
+
+  const hash = await gerarHash(senha);
+  const ok = await noContexto(contaId, acampamento.id, async (tx) => {
+    const [perfil] = await tx`select id, nome, permissoes from app.perfil where id = ${perfilId}`;
+    if (!perfil || !podeConceder(permissoes, perfil.permissoes)) return false;
+    const [{ id }] = await tx`select app.conta_obter_ou_criar(${email}, ${hash}) as id`;
+    const [pessoa] = await tx`
+      insert into app.pessoa (acampamento_id, conta_id, nome) values (${acampamento.id}, ${id}, ${nome})
+      on conflict (acampamento_id, conta_id) do update set nome = excluded.nome returning id`;
+    await tx`insert into app.pessoa_perfil values (${acampamento.id}, ${pessoa.id}, ${perfil.id}) on conflict do nothing`;
+    await tx`insert into app.auditoria (acampamento_id, conta_id, acao, detalhe)
+      values (${acampamento.id}, ${contaId}, 'perfil.concedido', ${tx.json({ email, perfil: perfil.nome })})`;
+    return true;
+  });
+  redirect(`/${slug}/usuarios${ok ? "" : "?erro=perfil"}`);
+}

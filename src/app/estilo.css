@@ -1,0 +1,7 @@
+:root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+body { margin: 0; } main { max-width: 44rem; margin: 0 auto; padding: 1.5rem; }
+input, select, button { font: inherit; padding: .6rem; border-radius: .4rem; border: 1px solid #8888; }
+button { cursor: pointer; } form.col { display: grid; gap: .8rem; max-width: 22rem; }
+table { width: 100%; border-collapse: collapse; margin-bottom: 2rem; }
+td, th { text-align: left; padding: .5rem; border-bottom: 1px solid #8884; }
+.erro { color: #c0392b; }
