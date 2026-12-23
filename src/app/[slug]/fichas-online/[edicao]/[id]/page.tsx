@@ -73,7 +73,8 @@ export default async function Ficha({ params, searchParams }: {
           {(f.comprovantes as string[]).map((c, i) => <a key={c} className="btn-link" href={`/${slug}/comprovantes/${c}`} target="_blank" rel="noopener">Comprovante {i + 1}</a>)}
           {numeroWhatsapp(d.celular) && <a className="btn-link" href={`https://wa.me/${numeroWhatsapp(d.celular)}`} target="_blank" rel="noopener">Abrir conversa no WhatsApp</a>}
         </div>)}
-        {d && <Imprimir texto="Imprimir ou salvar em PDF" classe="qd-btn-ghost text-sm" />}
+        {d && <p className="flex flex-wrap gap-3"><a className="qd-btn-ghost text-sm" href={`${base}/${id}/pdf`} target="_blank" rel="noopener">PDF da ficha</a>
+          <Imprimir texto="Imprimir esta tela" classe="qd-btn-ghost text-sm" /></p>}
         {!f.encerrada_em && (<>
           {f.status === "ENVIADA" && (<div className="card p-4 space-y-3">
             <form action={botao}>{oculto("aprovar")}<button className="btn-primary px-4 py-2 text-sm">Aprovar e incluir na edição</button></form>

@@ -136,7 +136,6 @@ neocampistas, logins, geladeira, evangelização, fotos nem inscrições de serv
 ## Ainda falta
 
 - Avisos por push.
-- PDF próprio da ficha online e conta do participante.
 
 ## Aparência, ordem e mensagem do cartão
 
@@ -151,6 +150,14 @@ Cada pessoa liga em **Minha senha** (`/conta`), com um aplicativo autenticador, 
 ## Link de acompanhamento
 
 Com o WhatsApp ativo e `URL_PUBLICA` preenchida, quem envia a pré-ficha recebe o link de acompanhamento (no máximo 2 mensagens por hora para o mesmo número). O texto é editável em Configurações → Pix e WhatsApp.
+
+## Conta do participante
+
+Em `/<acampamento>/minha-conta`: criar conta (CPF, e-mail e senha), fazer a pré-ficha, ver a posição na fila, atualizar o contato, trocar a foto e desistir. Criar a conta não dá acesso a fichas antigas do mesmo CPF: o vínculo é feito pelo link de acompanhamento ou pela coordenação, no detalhe da pré-ficha. Conta obrigatória é uma opção em Configurações → Geral. "Esqueci minha senha" depende do SMTP.
+
+## PDF da ficha online
+
+No detalhe da ficha online, **PDF da ficha** gera o A4 com selfie, respostas, responsáveis e termos aceitos.
 
 ## Testes
 

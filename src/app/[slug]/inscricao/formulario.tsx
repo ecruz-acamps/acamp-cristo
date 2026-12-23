@@ -5,16 +5,16 @@ import { PreencherPorCep } from "../../cep";
 import { CAMPOS, type Modalidade } from "@/lib/prefichas.mjs";
 import { enviar, type Estado } from "./acoes";
 
-export function Formulario({ slug, modalidades, termos }: { slug: string; modalidades: Modalidade[]; termos: string[] }) {
+export function Formulario({ slug, modalidades, termos, inicial = {} }: { slug: string; modalidades: Modalidade[]; termos: string[]; inicial?: Record<string, string> }) {
   const [e, acao, enviando] = useActionState<Estado, FormData>(enviar.bind(null, slug), { vez: 0 });
-  const [escolha, setEscolha] = useState({ estado_civil: "", modalidade: "" });
+  const [escolha, setEscolha] = useState({ estado_civil: inicial.estado_civil ?? "", modalidade: "" });
   const casado = ["casado", "uniao_estavel"].includes(escolha.estado_civil);
   const casais = modalidades.find((m) => m.valor === escolha.modalidade)?.regra === "casais";
   if (e.ok) return (<>
     <p><strong>Pré-ficha enviada!</strong> Você está na lista de espera e a coordenação entrará em contato.</p>
     {e.link && <p><a href={e.link}>Acompanhar minha posição</a><br /><strong>Salve este link agora</strong> (nos favoritos ou enviando para você). Ele não será mostrado de novo e dá acesso aos seus dados: não compartilhe.</p>}
   </>);
-  const v = e.valores ?? {};
+  const v = e.valores ?? inicial;
   return (
     <form key={e.vez} className="col" action={acao} onChange={(ev) => {
       const { name, value } = ev.target as unknown as HTMLInputElement;

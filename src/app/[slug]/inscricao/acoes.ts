@@ -1,5 +1,6 @@
 "use server";
 import { headers } from "next/headers";
+import { eu } from "@/lib/participante";
 import { after } from "next/server";
 import { avisarPreFicha } from "@/lib/whatsapp";
 import { db, noContexto } from "@/lib/db";
@@ -18,11 +19,20 @@ export async function enviar(slug: string, anterior: Estado, dados: FormData): P
   const [camp] = await db()`select * from app.publico(${slug})`;
   if (!camp) return volta({ aviso: "Acampamento não encontrado." });
 
+  const conta = await eu(slug);
   const estado = await noContexto("", camp.id, async (tx): Promise<Estado> => {
     const modalidades = await tx<Modalidade[]>`select * from app.modalidade where ativa order by ordem`;
     const [{ termos }] = await tx`select termos from app.acampamento`;
     const { valores, erros } = validar(entrada, modalidades, termos.length);
     if (Object.keys(erros).length) return volta({ erros, aviso: "Confira os campos marcados." });
+
+    const [{ conta_obrigatoria }] = await tx`select conta_obrigatoria from app.acampamento`;
+    if (conta_obrigatoria && !conta) return volta({ aviso: "Entre na sua conta para fazer a pré-ficha." });
+    if (conta) {
+      if (valores.cpf.replace(/\D/g, "") !== conta.cpf) return volta({ erros: { cpf: "Use o CPF da sua conta." }, aviso: "Cada conta é de uma pessoa. Para inscrever outra, saia da conta." });
+      const fez = await tx`select app.part_fez(${slug}, ${conta.sessao}) as m`;
+      if (fez.some((x) => x.m === valores.modalidade)) return volta({ erros: { modalidade: "Você já fez esta modalidade." }, aviso: "Confira os campos marcados." });
+    }
 
     const h = await headers(); // atrás do cloudflared, o IP real vem neste cabeçalho
     const ip = h.get("cf-connecting-ip") ?? "local";
@@ -69,6 +79,7 @@ export async function enviar(slug: string, anterior: Estado, dados: FormData): P
       if (certidao) await tx`insert into app.certidao (acampamento_id, pre_ficha_id, tipo, conteudo) values (${camp.id}, ${nova.id}, ${certidao.tipo}, ${certidao.conteudo})`;
       await vincularPorCpf(tx, nova.id, valores.conjuge_cpf);
     }
+    if (conta) await tx`select app.part_vincular(${slug}, ${conta.sessao}, ${hash})`;
     return { vez: anterior.vez + 1, ok: true, link: `/${slug}/acompanhar/${codigo}` };
   });
   // só depois de gravada; a resposta ao visitante não espera a Orkesio

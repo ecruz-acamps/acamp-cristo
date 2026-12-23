@@ -6,6 +6,7 @@ import { CAMPOS, ESTADOS_CIVIS, SEXOS, STATUS } from "@/lib/prefichas.mjs";
 import { podeAgirNaFila } from "@/lib/permissoes.mjs";
 import { acao } from "./acoes";
 import { LinkAcesso } from "./link-acesso";
+import { acaoConta } from "./conta-acoes";
 import { Conjuge, carregarCasal } from "./conjuge";
 import { CampoFoto } from "../../../foto-campo";
 import { acaoFoto } from "./foto-acoes";
@@ -18,8 +19,9 @@ export default async function Ficha({ params, searchParams }: {
   const { erro } = await searchParams;
   const { contaId, acampamento, permissoes } = await exigirAcesso(slug, ["prefichas.ver", "prefichas.nucleo"]);
   if (!/^\d{1,18}$/.test(id)) notFound();
-  const { f, historico, casal } = await noContexto(contaId, acampamento.id, async (tx) => ({
+  const { f, historico, casal, conta } = await noContexto(contaId, acampamento.id, async (tx) => ({
     casal: await carregarCasal(tx, id),
+    conta: (await tx`select * from app.part_equipe(${id})`)[0],
     f: (await tx`select f.*, f.data_nascimento::text as nascimento,
       (select posicao from app.posicoes() x where x.id = f.id) as posicao,
       (select (extract(epoch from atualizada_em))::bigint::text from app.foto_pre_ficha x where x.pre_ficha_id = f.id) as foto from app.pre_ficha f where id = ${id}`)[0],
@@ -51,6 +53,15 @@ export default async function Ficha({ params, searchParams }: {
           <LinkAcesso slug={slug} id={id} />
         </div>
       )}
+      {conta && (
+        <div className="card p-4 mb-6 flex flex-wrap items-center gap-3 text-sm">
+          <span>{conta.vinculada ? "Conta do participante" : "Há uma conta com o mesmo CPF"}: <strong>{conta.email}</strong>
+            {conta.email !== String(f.email).toLowerCase() && " (e-mail diferente do da pré-ficha: confirme com a pessoa)"}</span>
+          <form action={acaoConta.bind(null, slug, id)} className="flex gap-3">
+            <button name="acao" value={conta.vinculada ? "desvincular" : "vincular"} className="btn-link">{conta.vinculada ? "Desvincular" : "Vincular a esta pré-ficha"}</button>
+            <button name="acao" value="excluir" className="btn-danger-link">Excluir a conta</button>
+          </form>
+        </div>)}
       {(f.foto || podeAgirNaFila(permissoes)) && (
         <div className="card p-4 mb-6 flex flex-wrap items-start gap-4 text-sm">
           {f.foto ? <img src={`/${slug}/prefichas/${id}/foto?v=${f.foto}`} alt={`Foto de ${f.nome_completo}`} width={96} height={128} className="rounded-lg object-cover ring-1 ring-black/10" />
