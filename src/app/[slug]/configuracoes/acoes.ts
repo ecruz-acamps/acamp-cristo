@@ -28,6 +28,16 @@ export async function acao(slug: string, dados: FormData) {
         const termos = t("termos").replace(/\r/g, "").split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean);
         if (!termos.length) return false;
         n = (await tx`update app.acampamento set termos_ficha = ${tx.json(termos)} where id = ${a}`).count;
+      } else if (tipo === "pergunta") {
+        const escolha = t("tipo").startsWith("ESCOLHA");
+        const opcoes = escolha ? [...new Set(String(dados.get("opcoes") ?? "").split("\n").map((x) => x.trim().slice(0, 200)).filter(Boolean))] : [];
+        if (!t("titulo") || (escolha && !opcoes.length && !dados.has("permiteOutra"))) return false;
+        const q = { ordem: Number(t("ordem")) || 100, titulo: t("titulo").slice(0, 200), tipo: t("tipo"), obrigatoria: dados.has("obrigatoria"),
+          permite_outra: escolha && dados.has("permiteOutra"), ativa: dados.has("ativa") };
+        n = t("id")
+          ? (await tx`update app.pergunta_servir set ${tx(q)}, opcoes = ${tx.json(opcoes)} where id = ${t("id")}`).count
+          : (await tx`insert into app.pergunta_servir (acampamento_id, ordem, titulo, tipo, obrigatoria, permite_outra, ativa, opcoes)
+              values (${a}, ${q.ordem}, ${q.titulo}, ${q.tipo}, ${q.obrigatoria}, ${q.permite_outra}, ${q.ativa}, ${tx.json(opcoes)})`).count;
       } else if (tipo === "termos") {
         // um termo por parágrafo (separados por linha em branco)
         const termos = t("termos").replace(/\r/g, "").split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean);

@@ -1,3 +1,4 @@
+import { TIPOS } from "@/lib/servir.mjs";
 import Link from "next/link";
 import { exigirAcesso } from "@/lib/auth";
 import { noContexto } from "@/lib/db";
@@ -13,6 +14,7 @@ export default async function Configuracoes({ params, searchParams }: {
   const { ok, erro } = await searchParams;
   const { contaId, acampamento } = await exigirAcesso(slug, "configuracao.gerenciar");
   const d = await noContexto(contaId, acampamento.id, async (tx) => ({
+    perguntas: await tx`select id, ordem, titulo, tipo, obrigatoria, opcoes, permite_outra, ativa from app.pergunta_servir order by ativa desc, ordem, titulo`,
     camp: (await tx`select nome, termos, termos_ficha, recusas_para_fim from app.acampamento`)[0],
     modalidades: await tx`select valor, rotulo, idade_min, idade_max, ordem, ativa, sexo, regra from app.modalidade order by ordem, rotulo`,
     tribos: await tx`select id, nome, cor, ativa from app.tribo order by nome`,
@@ -44,6 +46,19 @@ export default async function Configuracoes({ params, searchParams }: {
       <textarea name="termos" rows={10} required style={{ width: "100%", boxSizing: "border-box" }} defaultValue={(d.camp.termos_ficha as string[]).join("\n\n")} />
       <button>Salvar termos da ficha</button></form>
 
+    <h2>Perguntas da inscrição de servos</h2>
+    <p><small>Nome, CPF, celular, casamento e disponibilidade são sempre perguntados. Nas perguntas de escolha, uma opção por linha.</small></p>
+    {[...d.perguntas, null].map((q) => (
+      <details key={q?.id ?? "nova"}><summary>{q ? `${q.ordem}. ${q.titulo}${q.ativa ? "" : " (desativada)"}` : "Nova pergunta"}</summary>
+        <form className="col" action={enviar}><Tipo v="pergunta" /><input type="hidden" name="id" value={q?.id ?? ""} />
+          <label>Pergunta<input name="titulo" required maxLength={200} defaultValue={q?.titulo ?? ""} /></label>
+          <label>Tipo<select name="tipo" defaultValue={q?.tipo ?? "TEXTO_CURTO"}>{Object.entries(TIPOS).map(([v, r]) => <option key={v} value={v}>{r}</option>)}</select></label>
+          <label>Ordem<input name="ordem" inputMode="numeric" defaultValue={q?.ordem ?? 100} /></label>
+          <label>Opções<textarea name="opcoes" rows={4} defaultValue={((q?.opcoes as string[]) ?? []).join("\n")} /></label>
+          <label className="termo"><input type="checkbox" name="obrigatoria" value="1" defaultChecked={q?.obrigatoria} /> Obrigatória</label>
+          <label className="termo"><input type="checkbox" name="permiteOutra" value="1" defaultChecked={q?.permite_outra} /> Permitir “Outra”</label>
+          <label className="termo"><input type="checkbox" name="ativa" value="1" defaultChecked={q?.ativa ?? true} /> Ativa</label>
+          <button>Salvar pergunta</button></form></details>))}
     <h2>Modalidades</h2>
     <p><small>Ordem das colunas: nome, idade mínima, idade máxima, posição na lista, sexo.</small></p>
     {d.modalidades.map((m) => (

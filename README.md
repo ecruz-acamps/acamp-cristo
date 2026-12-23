@@ -133,3 +133,9 @@ Na fundação: Troca e recuperação de senha, remoção de perfis e usuários, 
 ## Testes
 
 Use um banco descartável já migrado e rode `npm test` com `DATABASE_ADMIN_URL` e `DATABASE_URL`.
+
+## Inscrição de servos
+
+Em Edições → Quadrante → **Inscrição de servos**, informe as datas e deixe como "Aberta". O endereço mostrado é o formulário público.
+Na triagem, escolha o cadastro existente (ou pessoa nova) e o setor: a pessoa entra no quadrante, respeitando geladeira e demais regras.
+As perguntas são editadas em Configurações. Neocampista de edição ainda não encerrada não consegue se inscrever.
