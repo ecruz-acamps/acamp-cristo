@@ -14,3 +14,4 @@ label.termo { grid-template-columns: auto 1fr; align-items: start; }
 fieldset { border: 1px solid #8884; border-radius: .4rem; }
 .isca { position: absolute; left: -9999px; }
 .cor { display: inline-block; width: .8rem; height: .8rem; border-radius: 50%; border: 1px solid #8888; }
+@media print { .equipe { break-after: page; } }

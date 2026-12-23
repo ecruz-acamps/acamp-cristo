@@ -144,3 +144,10 @@ As perguntas são editadas em Configurações. Neocampista de edição ainda nã
 
 No menu **Relatórios**: por edição (camisetas, inclusive por tribo, financeiro e cidades, com impressão) e, no geral,
 totais por edição e histórico de quem foi coordenador, auxiliar ou apoio (edições encerradas).
+
+## Evangelização
+
+Em Edições → Quadrante → **Evangelização**. Antes, abra "Cidades vizinhas" e carregue (ou cadastre) as cidades.
+Marque quem tem carro, sugira as equipes, ajuste à mão, sorteie as casas, feche a distribuição e imprima.
+Entram os servos ativos do setor EVANGELIZAÇÃO e todos os campistas da edição. Coordenador, auxiliar e apoio não
+entram na sugestão automática. Equipe ou casa movida à mão é mantida nas próximas sugestões e sorteios.
