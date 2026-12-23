@@ -16,7 +16,6 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
   const semCookie = process.env.COOKIE_INSEGURO !== "1" && h.get("x-forwarded-proto") !== "https"
     && !/^(localhost|127\.0\.0\.1|\[::1\])(:|$)/.test(h.get("host") ?? "");
   return (<main className="entrada"><div><Faixa /><div className="conteudo">
-    <img src="/logo.png" alt="Acampamento São Padre Pio" />
     <h1>Acamp Cristo</h1>
     <p className="lema">Movimento Campista</p>
     {semCookie && <p className="erro">O login não vai funcionar neste endereço sem HTTPS. No servidor, rode <code>./instalar.sh --rede</code>.</p>}

@@ -5,7 +5,7 @@ import "@fontsource/ibm-plex-mono/600.css";
 import "@fontsource/spectral/600.css";
 import "./estilo.css";
 
-export const metadata = { title: "Acamp Cristo", icons: { icon: "/logo.png" } };
+export const metadata = { title: "Acamp Cristo" };
 export const viewport = { themeColor: "#24405e" };
 
 export default function Layout({ children }: { children: React.ReactNode }) {
