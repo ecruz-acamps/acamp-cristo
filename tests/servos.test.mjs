@@ -1,6 +1,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import postgres from "postgres";
+import { valorServo, resumo } from "../src/lib/pagamentos.mjs";
 
 const dono = postgres(process.env.DATABASE_ADMIN_URL, { max: 1, onnotice: () => {} });
 const app = postgres(process.env.DATABASE_URL, { max: 1 });
@@ -46,6 +47,21 @@ test("marca e define camiseta só no próprio setor", async () => {
 test("não muda função, não inclui nem apaga", async () => {
   await assert.rejects(como(coord, (tx) => tx`update app.servo set funcao = 'COORDENADOR' where id = ${ids.meu.servo}`), /não altera/);
   assert.equal((await como(coord, (tx) => tx`delete from app.servo where id = ${ids.meu.servo}`)).count, 0);
+});
+test("coordenador não vê pagamentos nem marca formação", async () => {
+  await dono`insert into app.servo_pagamento (servo_id, acampamento_id, pago) values (${ids.meu.servo}, ${camp}, true)`;
+  assert.equal((await como(coord, (tx) => tx`select * from app.servo_pagamento`)).length, 0);
+  await assert.rejects(como(coord, (tx) => tx`insert into app.servo_pagamento (servo_id, acampamento_id) values (${ids.eu.servo}, ${camp})`), /row-level security/);
+  await assert.rejects(como(coord, (tx) => tx`update app.servo set formacao1 = true where id = ${ids.meu.servo}`), /não altera/);
+});
+test("valor do servo segue a regra do setor", () => {
+  const e = { valor_interna: "160.00", valor_externa: "80.00" };
+  const v = (setor, funcao = "INTEGRANTE", extra = {}) => valorServo({ setor, funcao, ...extra }, e);
+  assert.deepEqual([v("COZINHA"), v("EVANGELIZAÇÃO"), v("LÍDERES"), v("LÍDERES", "COORDENADOR"), v("CONDUÇÃO/PREGADOR"),
+    v("COZINHA", "INTEGRANTE", { forma: "ISENTO" }), v("COZINHA", "INTEGRANTE", { valor: "50.00" })], [160, 80, 80, 160, 0, 0, 50]);
+  const r = resumo([{ setor: "COZINHA", funcao: "APOIO", pago: true, forma: "PIX" }, { setor: "COZINHA", funcao: "APOIO" },
+    { setor: "COZINHA", funcao: "APOIO", forma: "PAGO OUTRA MISSAO" }], e);
+  assert.deepEqual([r.esperado, r.arrecadado, r.pagaram, r.devem], [320, 160, 2, 1]);
 });
 test("perde o acesso quando a edição encerra", async () => {
   await dono`update app.edicao set encerrada_em = now() where id = ${ed}`;

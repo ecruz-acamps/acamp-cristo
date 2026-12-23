@@ -53,7 +53,9 @@ Na virada: pare o formulário antigo, importe e só então divulgue o novo.
 - **Servos e setores:** por edição; respostas (sim, não, desistiu) e camiseta.
 - **Coordenador de setor:** dê o perfil ligando o login à pessoa já cadastrada. Ele vê o setor onde é coordenador ou
   auxiliar em edição aberta.
-- **Falta:** formações, pagamentos, cerco, sorteio de tribos, geladeira e demais bloqueios, inscrição pública de servos,
+- **Formações e pagamentos:** presença nas 3 formações com motivo da falta; valor pela regra do setor ou combinado.
+  Só quem vê o quadrante inteiro enxerga pagamentos. Edição encerrada não aceita lançamentos.
+- **Falta:** cerco, sorteio de tribos, geladeira e demais bloqueios, inscrição pública de servos,
   evangelização, exportação e importação do Quadrante antigo.
 
 ## Regras de isolamento
