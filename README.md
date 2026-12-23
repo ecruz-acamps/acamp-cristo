@@ -22,6 +22,32 @@ docker compose run --rm -e ADMIN_SENHA='uma-senha-forte' \
 
 A aplicação escuta em `127.0.0.1:3000`; publique pelo túnel Cloudflare.
 
+## Importar a fila do app antigo
+
+Uma instância antiga corresponde a um acampamento. Crie o acampamento novo antes.
+
+```bash
+# na pasta do app antigo (ajuste usuário e banco se o .env for diferente)
+docker compose exec -T db pg_dump -U prefichas -Fc prefichas > /tmp/antigo.dump
+
+# na pasta deste projeto: restaura numa base temporária
+docker compose exec -T db createdb -U postgres antigo
+docker compose exec -T db pg_restore -U postgres -d antigo --no-owner --no-privileges < /tmp/antigo.dump
+
+# simule, confira os números e depois rode sem --simular
+docker compose run --rm \
+  -e ORIGEM_DATABASE_URL="postgres://postgres:SENHA_POSTGRES@db:5432/antigo" \
+  -e DATABASE_ADMIN_URL="postgres://postgres:SENHA_POSTGRES@db:5432/acamp" \
+  migrar npm run importar-prefichas -- meu-acampamento --simular
+
+# depois de importar, apague as cópias (têm dados pessoais)
+docker compose exec -T db dropdb -U postgres antigo && rm /tmp/antigo.dump
+```
+
+Vêm: fichas, data e ordem da fila, status, modalidades, termos e histórico.
+**Não** vêm: contas de participantes e da equipe, núcleos, edições, tribos, preferências, fotos e certidões.
+Na virada: pare o formulário antigo, importe e só então divulgue o novo.
+
 ## Regras de isolamento
 
 - Todo dado de acampamento tem `acampamento_id` e RLS; a aplicação conecta como `acamp_app`, sem poder ignorar o RLS.
@@ -31,7 +57,7 @@ A aplicação escuta em `127.0.0.1:3000`; publique pelo túnel Cloudflare.
 
 ## Ainda falta
 
-Nas pré-fichas: importar a fila antiga, conta do participante, casais e preferência de cônjuge, núcleos,
+Nas pré-fichas: conta do participante, casais e preferência de cônjuge, núcleos,
 edições e tribos, fotos, certidão, avisos (WhatsApp/push), impressão e edição de modalidades e termos.
 
 Na fundação: Troca e recuperação de senha, remoção de perfis e usuários, edição de perfis, backup.

@@ -1,5 +1,5 @@
 // Ações da equipe sobre a fila. Recebem uma transação já no contexto do acampamento.
-import { STATUS, RECUSAS_PARA_FIM } from "./prefichas.mjs";
+import { STATUS } from "./prefichas.mjs";
 
 export async function agir(tx, { acampamentoId, id, acao, status, texto }) {
   const [f] = await tx`select status, recusas_seguidas from app.pre_ficha where id = ${id} for no key update`;
@@ -9,7 +9,8 @@ export async function agir(tx, { acampamentoId, id, acao, status, texto }) {
   const naFila = f.status === "aguardando" || f.status === "em_contato";
 
   if (acao === "status") {
-    if (!(status in STATUS) || status === f.status) return false;
+    // retirada exige fluxo próprio (justificativa); não entra nem sai pelo seletor
+    if (!(status in STATUS) || status === f.status || status === "retirado" || f.status === "retirado") return false;
     const zera = status === "confirmado" || status === "participou";
     await tx`update app.pre_ficha set status = ${status}, recusas_seguidas = ${zera ? 0 : f.recusas_seguidas} where id = ${id}`;
     await anotar("status", `${STATUS[f.status]} → ${STATUS[status]}${texto ? ": " + texto : ""}`);
@@ -20,7 +21,8 @@ export async function agir(tx, { acampamentoId, id, acao, status, texto }) {
     if (!texto || !naFila) return false;
     const n = f.recusas_seguidas + 1;
     if (acao === "recusa") await anotar("recusa", texto);
-    if (acao === "fim_da_fila" || n >= RECUSAS_PARA_FIM) {
+    const [{ limite }] = await tx`select recusas_para_fim as limite from app.acampamento`;
+    if (acao === "fim_da_fila" || (limite > 0 && n >= limite)) {
       await tx`update app.pre_ficha set entrada_fila_em = clock_timestamp(), recusas_seguidas = 0, status = 'aguardando' where id = ${id}`;
       await anotar("fim_da_fila", acao === "recusa" ? `${n} recusas seguidas` : texto);
     } else {

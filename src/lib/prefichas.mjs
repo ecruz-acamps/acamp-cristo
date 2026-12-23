@@ -1,8 +1,7 @@
 // Regras portadas do app de pré-fichas (shared/validacao.js e util.js).
 export const ESTADOS_CIVIS = [["solteiro","Solteiro(a)"],["casado","Casado(a)"],["uniao_estavel","União estável"],["divorciado","Divorciado(a)"],["viuvo","Viúvo(a)"]];
 export const SEXOS = [["masculino","Masculino"],["feminino","Feminino"]];
-export const STATUS = { aguardando: "Aguardando", em_contato: "Em contato", confirmado: "Confirmado", desistiu: "Desistiu", participou: "Já participou" };
-export const RECUSAS_PARA_FIM = 2;
+export const STATUS = { aguardando: "Aguardando", em_contato: "Em contato", confirmado: "Confirmado", desistiu: "Desistiu", participou: "Já participou", retirado: "Retirado da fila" };
 
 export const digitos = (v = "") => String(v).replace(/\D/g, "");
 
@@ -16,6 +15,7 @@ export function idadeEm(nascimento, hoje = new Date()) {
 
 export function compativel(mod, idade, estadoCivil) {
   const casado = estadoCivil === "casado" || estadoCivil === "uniao_estavel";
+  if (mod.regra === "casais") return false; // ainda sem verificação do cônjuge
   if (mod.regra === "senior") return idade >= mod.idade_min || (casado && idade >= 18);
   return idade >= mod.idade_min && idade <= mod.idade_max;
 }
@@ -65,6 +65,7 @@ export function validar(entrada, modalidades, qtdTermos) {
   if (v.possui_vicio === "sim" && !v.vicio_qual) erros.vicio_qual = "Qual?";
   const mod = modalidades.find((m) => m.valor === v.modalidade);
   if (v.modalidade && !mod) erros.modalidade = "Opção inválida.";
+  else if (mod?.sexo && v.sexo && mod.sexo !== v.sexo) erros.modalidade = "Modalidade restrita a outro sexo.";
   else if (mod && idade != null && !compativel(mod, idade, v.estado_civil)) erros.modalidade = "Não corresponde à idade ou estado civil.";
   for (let i = 0; i < qtdTermos; i++) if (entrada[`aceite_${i}`] !== "on") erros[`aceite_${i}`] = "É necessário aceitar.";
   return { valores: v, erros };

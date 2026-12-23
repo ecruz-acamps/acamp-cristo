@@ -19,7 +19,7 @@ export default async function Fila({ params, searchParams }: {
     <p><Link href={`/${slug}`}>← {acampamento.nome}</Link></p>
     <h1>Pré-fichas</h1>
     <p>Formulário público: <Link href={`/${slug}/inscricao`}>/{slug}/inscricao</Link></p>
-    <p><Link href="?">Fila</Link>{["confirmado", "participou", "desistiu"].map((s) => <span key={s}> · <Link href={`?status=${s}`}>{STATUS[s]}</Link></span>)}</p>
+    <p><Link href="?">Fila</Link>{["confirmado", "participou", "desistiu", "retirado"].map((s) => <span key={s}> · <Link href={`?status=${s}`}>{STATUS[s]}</Link></span>)}</p>
     <table><thead><tr><th>Posição</th><th>Modalidade</th><th>Nome</th><th>Telefone</th><th>Cidade</th><th>Status</th></tr></thead>
       <tbody>{linhas.map((l) => <tr key={l.id}><td>{l.posicao ?? "—"}</td><td>{l.rotulo}</td>
         <td><Link href={`/${slug}/prefichas/${l.id}`}>{l.nome_completo}</Link></td><td>{l.telefone}</td><td>{l.cidade}</td><td>{STATUS[l.status]}</td></tr>)}</tbody></table>
