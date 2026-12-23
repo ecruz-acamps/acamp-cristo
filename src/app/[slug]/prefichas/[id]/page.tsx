@@ -5,6 +5,7 @@ import { noContexto } from "@/lib/db";
 import { CAMPOS, STATUS } from "@/lib/prefichas.mjs";
 import { podeAgirNaFila } from "@/lib/permissoes.mjs";
 import { acao } from "./acoes";
+import { LinkAcesso } from "./link-acesso";
 
 export default async function Ficha({ params, searchParams }: {
   params: Promise<{ slug: string; id: string }>; searchParams: Promise<{ erro?: string }>;
@@ -35,6 +36,7 @@ export default async function Ficha({ params, searchParams }: {
         {erro && <span className="erro">Não aplicado. Recusa e fim da fila exigem comentário e a pessoa na fila.</span>}
       </form>
     )}
+    {podeAgirNaFila(permissoes) && <LinkAcesso slug={slug} id={id} />}
     <h2>Dados</h2>
     <table><tbody>{CAMPOS.filter(([c]) => tudo[c]).map(([c, r]) => <tr key={c}><th>{r}</th><td>{texto(tudo[c])}</td></tr>)}
       {[["cpf", "CPF"], ["conjuge_nome", "Cônjuge"], ["conjuge_telefone", "Telefone do cônjuge"]].filter(([c]) => tudo[c]).map(([c, r]) => <tr key={c}><th>{r}</th><td>{tudo[c]}</td></tr>)}</tbody></table>

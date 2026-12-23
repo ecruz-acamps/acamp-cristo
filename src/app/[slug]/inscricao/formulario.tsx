@@ -5,7 +5,10 @@ import { enviar, type Estado } from "./acoes";
 
 export function Formulario({ slug, modalidades, termos }: { slug: string; modalidades: Modalidade[]; termos: string[] }) {
   const [e, acao, enviando] = useActionState<Estado, FormData>(enviar.bind(null, slug), { vez: 0 });
-  if (e.ok) return <p><strong>Pré-ficha enviada!</strong> Você está na lista de espera e a coordenação entrará em contato.</p>;
+  if (e.ok) return (<>
+    <p><strong>Pré-ficha enviada!</strong> Você está na lista de espera e a coordenação entrará em contato.</p>
+    {e.link && <p><a href={e.link}>Acompanhar minha posição</a><br /><strong>Salve este link agora</strong> (nos favoritos ou enviando para você). Ele não será mostrado de novo e dá acesso aos seus dados: não compartilhe.</p>}
+  </>);
   const v = e.valores ?? {};
   return (
     <form key={e.vez} className="col" action={acao}>

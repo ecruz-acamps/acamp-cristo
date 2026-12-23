@@ -3,9 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev -p 4005",
     "build": "next build",
-    "start": "next start",
+    "start": "next start -p 4005",
     "typecheck": "tsc --noEmit",
     "migrar": "node scripts/migrar.mjs",
     "criar-acampamento": "node scripts/criar-acampamento.mjs",

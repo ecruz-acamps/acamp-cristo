@@ -1,9 +1,10 @@
 "use server";
 import { headers } from "next/headers";
 import { db, noContexto } from "@/lib/db";
+import { novoCodigo } from "@/lib/link";
 import { validar, type Modalidade } from "@/lib/prefichas.mjs";
 
-export type Estado = { vez: number; ok?: boolean; aviso?: string; erros?: Record<string, string>; valores?: Record<string, string> };
+export type Estado = { vez: number; ok?: boolean; link?: string; aviso?: string; erros?: Record<string, string>; valores?: Record<string, string> };
 
 export async function enviar(slug: string, anterior: Estado, dados: FormData): Promise<Estado> {
   const entrada = Object.fromEntries([...dados].map(([k, v]) => [k, String(v)]));
@@ -30,10 +31,11 @@ export async function enviar(slug: string, anterior: Estado, dados: FormData): P
     if (ja) return volta({ aviso: "Já existe uma pré-ficha na fila com este nome e data de nascimento. Fale com a coordenação." });
 
     const { nome_completo, data_nascimento, telefone, email, cidade, uf, modalidade, ...resto } = valores;
+    const { codigo, hash } = novoCodigo();
     await tx`insert into app.pre_ficha
-      (acampamento_id, modalidade, nome_completo, data_nascimento, telefone, email, cidade, uf, dados, termos_aceitos)
+      (acampamento_id, modalidade, nome_completo, data_nascimento, telefone, email, cidade, uf, dados, termos_aceitos, acesso_hash)
       values (${camp.id}, ${modalidade}, ${nome_completo}, ${data_nascimento}, ${telefone}, ${email}, ${cidade}, ${uf},
-              ${tx.json(resto)}, ${tx.json(termos)})`;
-    return { vez: anterior.vez + 1, ok: true };
+              ${tx.json(resto)}, ${tx.json(termos)}, ${hash})`;
+    return { vez: anterior.vez + 1, ok: true, link: `/${slug}/acompanhar/${codigo}` };
   });
 }

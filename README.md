@@ -20,7 +20,7 @@ docker compose run --rm -e ADMIN_SENHA='uma-senha-forte' \
   migrar npm run criar-acampamento -- meu-acampamento "Meu Acampamento" voce@exemplo.com "Seu Nome"
 ```
 
-A aplicação escuta em `127.0.0.1:3000`; publique pelo túnel Cloudflare.
+A aplicação escuta em `127.0.0.1:4005`; publique pelo túnel Cloudflare.
 
 ## Importar a fila do app antigo
 
@@ -57,7 +57,7 @@ Na virada: pare o formulário antigo, importe e só então divulgue o novo.
 
 ## Ainda falta
 
-Nas pré-fichas: conta do participante, casais e preferência de cônjuge, edições e tribos, fotos, certidão, avisos (WhatsApp/push), impressão e edição de modalidades e termos.
+Nas pré-fichas: envio automático do link de acompanhamento, casais e preferência de cônjuge, edições e tribos, fotos, certidão, avisos (WhatsApp/push), impressão e edição de modalidades e termos.
 
 Na fundação: Troca e recuperação de senha, remoção de perfis e usuários, edição de perfis, backup.
 
