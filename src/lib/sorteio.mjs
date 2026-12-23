@@ -1,5 +1,5 @@
 // Distribui quem está sem tribo equilibrando sexo, quantidade e idade, sem furar as travas.
-// pessoas: [{ id, sexo, idade, tribo }] · separados: [[idA, idB]] · vetadas: { id: [tribos] }
+// pessoas: [{ id, sexo, idade, peso, altura, tribo }] · separados: [[idA, idB]] · vetadas: { id: [tribos] }
 export function sortear({ pessoas, tribos, separados = [], vetadas = {} }, rng = Math.random) {
   const embaralhar = (l) => {
     const a = [...l];
@@ -10,7 +10,10 @@ export function sortear({ pessoas, tribos, separados = [], vetadas = {} }, rng =
   const pares = new Map();
   for (const [a, b] of separados) for (const [x, y] of [[a, b], [b, a]]) pares.set(x, [...(pares.get(x) ?? []), y]);
   const grupos = new Map(embaralhar(tribos).map((t) => [t, pessoas.filter((p) => p.tribo === t)]));
-  const idadeGeral = media(pessoas.map((p) => p.idade));
+  // quem não informou o dado não entra na média dele
+  const valores = (l, k) => l.map((x) => x[k]).filter((v) => v != null);
+  const geral = Object.fromEntries(["idade", "peso", "altura"].map((k) => [k, media(valores(pessoas, k))]));
+  const desvio = (l) => Object.entries(geral).reduce((s, [k, g]) => s + (valores(l, k).length ? Math.abs(media(valores(l, k)) - g) : 0), 0);
   const peso = (p) => (pares.get(p.id)?.length ?? 0) + (vetadas[p.id]?.length ?? 0);
   // quem tem mais travas é colocado primeiro; o resto alterna os sexos
   const livres = embaralhar(pessoas.filter((p) => !p.tribo));
@@ -22,7 +25,7 @@ export function sortear({ pessoas, tribos, separados = [], vetadas = {} }, rng =
   const alocacoes = {}, pendentes = [];
   for (const p of ordem) {
     const nota = ([, m]) => [m.filter((x) => x.sexo === p.sexo).length, m.length,
-      Math.abs(media([...m.map((x) => x.idade), p.idade]) - idadeGeral)];
+      desvio([...m, p])];
     const [melhor] = [...grupos]
       .filter(([t, m]) => !vetadas[p.id]?.includes(t) && !m.some((x) => pares.get(p.id)?.includes(x.id)))
       .sort((a, b) => { const x = nota(a), y = nota(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; });

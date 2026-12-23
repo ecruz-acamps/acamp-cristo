@@ -58,6 +58,12 @@ Vêm: núcleos e suas áreas, edições, tribos, fichas, data e ordem da fila, s
 **Não** vêm: contas de participantes e da equipe, preferências, fotos e certidões.
 Na virada: pare o formulário antigo, importe e só então divulgue o novo.
 
+## Fichas dos neocampistas
+
+Em cada edição, **Fichas dos neocampistas** cadastra a ficha de papel (cria a pessoa e a inclui) ou completa a de quem
+veio da fila: nº, núcleo, altura, peso, camiseta e pagamento. **Desistiu** libera o número e registra o motivo.
+Ainda não há: upload da ficha preenchida e do comprovante PIX, nem a ficha online com selfie e aprovação do núcleo.
+
 ## Configurações e pessoas
 
 Começando do zero: entre como administrador, revise os **termos** e as **modalidades** em Configurações (os termos que

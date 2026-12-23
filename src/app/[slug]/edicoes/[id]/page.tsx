@@ -39,7 +39,7 @@ export default async function Edicao({ params, searchParams }: {
     <h1>{d.e.numero}º {d.e.rotulo}</h1>
     <p>{d.e.encerrada_em ? "Encerrada" : "Aberta"} · {contar([...d.pessoas])}</p>
     {erro && <p className="erro">{erro === "trava" ? "Trava de separação: há alguém nessa tribo de quem a pessoa deve ficar separada." : "Não foi possível aplicar. Atualize a página e confira."}</p>}
-    <p><Link href={`/${slug}/tribos/${id}`}>Sorteio, líderes e travas</Link></p>
+    <p><Link href={`/${slug}/tribos/${id}`}>Sorteio, líderes e travas</Link> · <Link href={`/${slug}/fichas/${id}`}>Fichas dos neocampistas</Link></p>
     <ul>{d.tribos.map((t) => <li key={t.id}><span className="cor" style={{ background: t.cor }} /> {t.nome}: {contar(d.pessoas.filter((p) => p.tribo_id === t.id))}</li>)}
       <li>Sem tribo: {contar(d.pessoas.filter((p) => !p.tribo_id))}</li></ul>
     <table><thead><tr><th>Nome</th><th>Tribo</th><th /></tr></thead><tbody>{d.pessoas.map((p) => (
