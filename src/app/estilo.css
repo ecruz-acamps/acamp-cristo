@@ -7,5 +7,10 @@ td, th { text-align: left; padding: .5rem; border-bottom: 1px solid #8884; }
 .erro { color: #c0392b; }
 label { display: grid; gap: .3rem; } textarea { font: inherit; padding: .6rem; }
 label.termo { grid-template-columns: auto 1fr; align-items: start; }
+@media print { .naoimprime { display: none !important; } main { max-width: none; padding: 0; } }
+.cartoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: .6rem; }
+.cartao { border: 2px dashed #8888; border-radius: .5rem; padding: .8rem; break-inside: avoid; overflow-wrap: anywhere; }
+.selfie { width: 9rem; height: 9rem; object-fit: cover; border-radius: .5rem; }
+fieldset { border: 1px solid #8884; border-radius: .4rem; }
 .isca { position: absolute; left: -9999px; }
 .cor { display: inline-block; width: .8rem; height: .8rem; border-radius: 50%; border: 1px solid #8888; }

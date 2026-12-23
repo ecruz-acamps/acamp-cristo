@@ -13,7 +13,7 @@ export default async function Configuracoes({ params, searchParams }: {
   const { ok, erro } = await searchParams;
   const { contaId, acampamento } = await exigirAcesso(slug, "configuracao.gerenciar");
   const d = await noContexto(contaId, acampamento.id, async (tx) => ({
-    camp: (await tx`select nome, termos, recusas_para_fim from app.acampamento`)[0],
+    camp: (await tx`select nome, termos, termos_ficha, recusas_para_fim from app.acampamento`)[0],
     modalidades: await tx`select valor, rotulo, idade_min, idade_max, ordem, ativa, sexo, regra from app.modalidade order by ordem, rotulo`,
     tribos: await tx`select id, nome, cor, ativa from app.tribo order by nome`,
     setores: await tx`select id, nome, ordem from app.setor order by ordem, nome`,
@@ -38,6 +38,11 @@ export default async function Configuracoes({ params, searchParams }: {
     <form action={enviar}><Tipo v="termos" />
       <textarea name="termos" rows={14} required style={{ width: "100%", boxSizing: "border-box" }} defaultValue={(d.camp.termos as string[]).join("\n\n")} />
       <button>Salvar termos</button></form>
+    <h2>Termos da ficha online</h2>
+    <p><small>Um parágrafo por termo, separados por linha em branco. Cada um pede um “Li e concordo”.</small></p>
+    <form action={enviar}><Tipo v="termos_ficha" />
+      <textarea name="termos" rows={10} required style={{ width: "100%", boxSizing: "border-box" }} defaultValue={(d.camp.termos_ficha as string[]).join("\n\n")} />
+      <button>Salvar termos da ficha</button></form>
 
     <h2>Modalidades</h2>
     <p><small>Ordem das colunas: nome, idade mínima, idade máxima, posição na lista, sexo.</small></p>

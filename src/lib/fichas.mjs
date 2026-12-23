@@ -56,10 +56,19 @@ export async function gravar(tx, a, edicaoId, fichaId, entrada) {
   if (!ja && !(await incluir(tx, a, edicaoId, id))) falha("incluir");
   if (part.numero === null) {
     const [atual] = await tx`select numero from app.participacao where edicao_id = ${edicaoId} and pre_ficha_id = ${id}`;
-    part.numero = atual.numero ?? (await tx`select coalesce(max(numero), 0) + 1 as n from app.participacao where edicao_id = ${edicaoId}`)[0].n;
+    part.numero = atual.numero ?? (await tx`select coalesce(max(numero), 0) + 1 as n from (select numero from app.participacao where edicao_id = ${edicaoId}
+      union all select numero from app.ficha_online where edicao_id = ${edicaoId}) x`)[0].n;
   }
   const [dono] = await tx`select 1 from app.participacao where edicao_id = ${edicaoId} and numero = ${part.numero} and pre_ficha_id <> ${id}`;
   if (dono) falha("numero-em-uso");
+  // o nº conversa com os cartões da ficha online
+  const [aprovada] = await tx`select numero from app.ficha_online where edicao_id = ${edicaoId} and pre_ficha_id = ${id}`;
+  if (aprovada && aprovada.numero !== part.numero) falha("numero-online");
+  const [cartao] = await tx`select id, status, pre_ficha_id::text from app.ficha_online where edicao_id = ${edicaoId} and numero = ${part.numero}`;
+  if (cartao && cartao.pre_ficha_id !== String(id)) {
+    if (cartao.status !== "DISPONIVEL") falha("numero-em-uso");
+    await tx`delete from app.ficha_online where id = ${cartao.id}`;
+  }
   await tx`update app.participacao set ${tx(part)} where edicao_id = ${edicaoId} and pre_ficha_id = ${id}`;
   return id;
 }

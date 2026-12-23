@@ -62,7 +62,20 @@ Na virada: pare o formulário antigo, importe e só então divulgue o novo.
 
 Em cada edição, **Fichas dos neocampistas** cadastra a ficha de papel (cria a pessoa e a inclui) ou completa a de quem
 veio da fila: nº, núcleo, altura, peso, camiseta e pagamento. **Desistiu** libera o número e registra o motivo.
-Ainda não há: upload da ficha preenchida e do comprovante PIX, nem a ficha online com selfie e aprovação do núcleo.
+Ainda não há upload da ficha preenchida nem do comprovante PIX.
+
+## Ficha online
+
+Menu **Fichas online**, por edição:
+
+1. Quem edita pré-fichas **abre** a ficha online e **cria os cartões** (faixa de números por núcleo).
+2. O responsável do núcleo imprime os cartões (nº, contra-senha e endereço) e entrega.
+3. A pessoa preenche em `/<acampamento>/ficha/<código>`, envia a selfie e aceita os termos.
+4. O responsável confere e **aprova** (a pessoa entra na edição com o mesmo nº), **devolve** ou registra **desistência**.
+
+O responsável vê só os núcleos ligados a ele. A selfie fica no banco, então entra no backup.
+O PDF é pelo botão de imprimir do navegador. Não há avisos por WhatsApp nem QR Code Pix.
+O endereço precisa ser acessível de fora para a pessoa preencher em casa (túnel ou proxy com HTTPS).
 
 ## Configurações e pessoas
 

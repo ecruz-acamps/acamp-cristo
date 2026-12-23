@@ -24,6 +24,10 @@ export async function acao(slug: string, dados: FormData) {
       if (tipo === "geral") {
         n = (await tx`update app.acampamento set nome = ${obrigatorio(t("nome"), 120)},
           recusas_para_fim = ${inteiro(t("recusas"), 1, 20)} where id = ${a}`).count;
+      } else if (tipo === "termos_ficha") {
+        const termos = t("termos").replace(/\r/g, "").split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean);
+        if (!termos.length) return false;
+        n = (await tx`update app.acampamento set termos_ficha = ${tx.json(termos)} where id = ${a}`).count;
       } else if (tipo === "termos") {
         // um termo por parágrafo (separados por linha em branco)
         const termos = t("termos").replace(/\r/g, "").split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean);

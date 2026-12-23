@@ -1,0 +1,11 @@
+import type { TransactionSql } from "postgres";
+export const CAMISETAS: string[];
+export const RESPONSAVEIS: number;
+export const SELFIE_MAX: number;
+export const ROTULOS: Record<string, string>;
+export function contraSenha(sorteio: (n: number) => number): string;
+export function normalizarSenha(v: unknown): string;
+export function formatarSenha(s: string): string;
+export function cpfValido(c: string): boolean;
+export function validar(e: Record<string, unknown>, qtdTermos: number, hoje?: Date): { dados: Record<string, unknown>; erros: Record<string, string> };
+export function criarFaixa(tx: TransactionSql, a: string, edicaoId: string, nucleoId: string, de: number, ate: number, sorteio: (n: number) => number): Promise<number>;

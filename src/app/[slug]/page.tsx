@@ -11,6 +11,7 @@ export default async function Painel({ params }: { params: Promise<{ slug: strin
     <ul>
       {MODULOS.filter((m) => pode(permissoes, `${m.chave}.ver`) || (m.chave === "quadrante" && pode(permissoes, "quadrante.setor")) || (m.chave === "prefichas" && pode(permissoes, "prefichas.nucleo"))).map((m) => <li key={m.chave}>{m.chave === "prefichas" ? <Link href={`/${slug}/prefichas`}>{m.nome}</Link> : m.chave === "nucleos" && pode(permissoes, "nucleos.editar") ? <Link href={`/${slug}/nucleos`}>{m.nome}</Link> : m.chave === "quadrante" ? <Link href={`/${slug}/servos`}>{m.nome}</Link> : <>{m.nome} <small>(em construção)</small></>}</li>)}
       {pode(permissoes, "prefichas.ver") && <li><Link href={`/${slug}/edicoes`}>Edições e tribos</Link></li>}
+      {(pode(permissoes, "prefichas.editar") || pode(permissoes, "prefichas.nucleo")) && <li><Link href={`/${slug}/fichas-online`}>Fichas online</Link></li>}
       {(pode(permissoes, "quadrante.ver") || pode(permissoes, "quadrante.editar")) && <li><Link href={`/${slug}/pessoas`}>Pessoas</Link></li>}
       {pode(permissoes, "configuracao.gerenciar") && <li><Link href={`/${slug}/configuracoes`}>Configurações</Link></li>}
       {pode(permissoes, "usuarios.gerenciar") && <li><Link href={`/${slug}/usuarios`}>Usuários e perfis</Link></li>}
