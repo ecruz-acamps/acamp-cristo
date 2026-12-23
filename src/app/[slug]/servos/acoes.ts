@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { exigirAcesso } from "@/lib/auth";
 import { noContexto } from "@/lib/db";
 import { pode } from "@/lib/permissoes.mjs";
+import { moverNaOrdem } from "@/lib/ordem.mjs";
 import { FORMAS } from "@/lib/pagamentos.mjs";
 
 const PERMS = ["quadrante.editar", "quadrante.setor"];
@@ -75,7 +76,7 @@ export async function acao(slug: string, edicaoId: string, dados: FormData) {
 }
 
 /** Alteração de um campo direto na lista (salva ao mudar). Devolve a mensagem quando o banco recusa. */
-export async function inline(slug: string, edicaoId: string, servoId: string, campo: "funcao" | "cerco" | "pago" | "resposta" | "retirar" | "forma" | "valor" | "camiseta" | "formacao1" | "formacao2" | "formacao3", valor: string, motivo = ""): Promise<{ error?: string }> {
+export async function inline(slug: string, edicaoId: string, servoId: string, campo: "funcao" | "cerco" | "pago" | "resposta" | "retirar" | "forma" | "valor" | "camiseta" | "formacao1" | "formacao2" | "formacao3" | "ordem", valor: string, motivo = ""): Promise<{ error?: string }> {
   const { contaId, acampamento, permissoes } = await exigirAcesso(slug, PERMS);
   const editar = pode(permissoes, "quadrante.editar"), a = acampamento.id;
   if (!editar && campo !== "resposta") return { error: "Sem permissão." };
@@ -104,6 +105,11 @@ export async function inline(slug: string, edicaoId: string, servoId: string, ca
         n = (await tx`update app.servo set ${tx(`formacao${i}`)} = ${presente}, ${tx(`motivo_falta${i}`)} = ${presente === false ? motivo.trim().slice(0, 200) || null : null}
           where id = ${servoId} and edicao_id = ${edicaoId}`).count;
       }
+      else if (campo === "ordem") {
+        const setor = await tx`select s.id, s.funcao, s.status, s.confirmado, s.ordem, p.nome from app.servo s join app.pessoa p on p.id = s.pessoa_id
+          where s.edicao_id = ${edicaoId} and s.status = 'ATIVO' and s.setor_id = (select setor_id from app.servo where id = ${servoId})`;
+        for (const x of moverNaOrdem([...setor], servoId, valor) ?? []) n += (await tx`update app.servo set ordem = ${x.ordem} where id = ${x.id}`).count;
+      }
       else if (campo === "retirar") n = (await tx`delete from app.servo where id = ${servoId} and edicao_id = ${edicaoId}`).count;
       else {
         const status = valor === "SIM" || valor === "AGUARDANDO" ? "ATIVO" : valor;
@@ -123,4 +129,50 @@ export async function inline(slug: string, edicaoId: string, servoId: string, ca
   revalidatePath(`/${slug}/servos/${edicaoId}`);
   revalidatePath(`/${slug}/formacao/${edicaoId}`);
   return {};
+}
+
+/** Arrastar para outro setor. Se o destino já tem coordenador, quem chega vira integrante. */
+export async function mover(slug: string, edicaoId: string, servoId: string, setorId: string): Promise<{ error?: string; aviso?: string }> {
+  const { contaId, acampamento } = await exigirAcesso(slug, "quadrante.editar");
+  try {
+    const r = await noContexto(contaId, acampamento.id, async (tx) => {
+      const [s] = await tx`select s.setor_id, s.funcao, p.nome from app.servo s join app.pessoa p on p.id = s.pessoa_id
+        where s.id = ${servoId} and s.edicao_id = ${edicaoId} and s.status = 'ATIVO'`;
+      if (!s || s.setor_id === setorId) return null;
+      const [coord] = s.funcao === "COORDENADOR" ? await tx`select 1 from app.servo where edicao_id = ${edicaoId}
+        and setor_id = ${setorId} and funcao = 'COORDENADOR' and status = 'ATIVO' limit 1` : [];
+      await tx`update app.servo set setor_id = ${setorId}, funcao = ${coord ? "INTEGRANTE" : s.funcao}, ordem = null where id = ${servoId}`;
+      await tx`insert into app.auditoria (acampamento_id, conta_id, acao, detalhe)
+        values (${acampamento.id}, ${contaId}, 'servo.mover', ${tx.json({ edicao: edicaoId, servo: servoId, setor: setorId })})`;
+      return `${s.nome} mudou de setor.${coord ? " Já havia coordenador: virou integrante." : ""}`;
+    });
+    if (r === null) return {};
+    revalidatePath(`/${slug}/servos/${edicaoId}`);
+    return { aviso: r };
+  } catch (e) {
+    const m = e instanceof Error ? e.message : "";
+    return { error: m.startsWith("REGRA: ") ? m.slice(7) : "Não foi possível mover." };
+  }
+}
+
+/** Incluir a partir da edição de referência. As regras do banco (geladeira, liderança etc.) continuam valendo. */
+export async function incluirDeReferencia(slug: string, edicaoId: string, pessoaId: string, setorId: string): Promise<{ error?: string; aviso?: string }> {
+  const { contaId, acampamento } = await exigirAcesso(slug, "quadrante.editar");
+  try {
+    const nome = await noContexto(contaId, acampamento.id, async (tx) => {
+      const [p] = await tx`select nome, bloqueada_em from app.pessoa where id = ${pessoaId}`;
+      if (!p) return null;
+      if (p.bloqueada_em) throw new Error("REGRA: Pessoa bloqueada para servir.");
+      await tx`insert into app.servo (acampamento_id, edicao_id, pessoa_id, setor_id) values (${acampamento.id}, ${edicaoId}, ${pessoaId}, ${setorId})`;
+      await tx`insert into app.auditoria (acampamento_id, conta_id, acao, detalhe)
+        values (${acampamento.id}, ${contaId}, 'servo.incluir', ${tx.json({ edicao: edicaoId, pessoa: pessoaId })})`;
+      return p.nome as string;
+    });
+    if (!nome) return { error: "Pessoa não encontrada." };
+    revalidatePath(`/${slug}/servos/${edicaoId}`);
+    return { aviso: `${nome} incluído(a).` };
+  } catch (e) {
+    const m = e instanceof Error ? e.message : "";
+    return { error: m.startsWith("REGRA: ") ? m.slice(7) : "Não foi possível incluir. A pessoa já pode estar nesta edição." };
+  }
 }
