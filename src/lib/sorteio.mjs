@@ -1,0 +1,34 @@
+// Distribui quem está sem tribo equilibrando sexo, quantidade e idade, sem furar as travas.
+// pessoas: [{ id, sexo, idade, tribo }] · separados: [[idA, idB]] · vetadas: { id: [tribos] }
+export function sortear({ pessoas, tribos, separados = [], vetadas = {} }, rng = Math.random) {
+  const embaralhar = (l) => {
+    const a = [...l];
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  };
+  const media = (l) => (l.length ? l.reduce((s, x) => s + x, 0) / l.length : 0);
+  const pares = new Map();
+  for (const [a, b] of separados) for (const [x, y] of [[a, b], [b, a]]) pares.set(x, [...(pares.get(x) ?? []), y]);
+  const grupos = new Map(embaralhar(tribos).map((t) => [t, pessoas.filter((p) => p.tribo === t)]));
+  const idadeGeral = media(pessoas.map((p) => p.idade));
+  const peso = (p) => (pares.get(p.id)?.length ?? 0) + (vetadas[p.id]?.length ?? 0);
+  // quem tem mais travas é colocado primeiro; o resto alterna os sexos
+  const livres = embaralhar(pessoas.filter((p) => !p.tribo));
+  const presos = livres.filter((p) => peso(p)).sort((a, b) => peso(b) - peso(a));
+  const porSexo = Object.values(Object.groupBy(livres.filter((p) => !peso(p)), (p) => p.sexo ?? "outro"));
+  const ordem = [...presos];
+  for (let i = 0; porSexo.some((l) => i < l.length); i++) for (const l of porSexo) if (l[i]) ordem.push(l[i]);
+
+  const alocacoes = {}, pendentes = [];
+  for (const p of ordem) {
+    const nota = ([, m]) => [m.filter((x) => x.sexo === p.sexo).length, m.length,
+      Math.abs(media([...m.map((x) => x.idade), p.idade]) - idadeGeral)];
+    const [melhor] = [...grupos]
+      .filter(([t, m]) => !vetadas[p.id]?.includes(t) && !m.some((x) => pares.get(p.id)?.includes(x.id)))
+      .sort((a, b) => { const x = nota(a), y = nota(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; });
+    if (!melhor) { pendentes.push(p.id); continue; }
+    melhor[1].push(p);
+    alocacoes[p.id] = melhor[0];
+  }
+  return { alocacoes, pendentes };
+}

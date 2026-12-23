@@ -57,6 +57,8 @@ Na virada: pare o formulário antigo, importe e só então divulgue o novo.
   Só quem vê o quadrante inteiro enxerga pagamentos. Edição encerrada não aceita lançamentos.
 - **Cerco de Jericó:** escala das 24 horas por edição, com vagas por hora e link secreto para os servos escolherem.
   Começa fechado. Quem tem o link vê nome e setor dos servos e pode trocar o horário de qualquer um deles.
+- **Tribos:** sorteio equilibrando sexo, quantidade e idade; líderes (setor Líderes); travas entre campistas ou com um
+  líder, valendo também na troca manual.
 - **Falta:** sorteio de tribos, geladeira e demais bloqueios, inscrição pública de servos,
   evangelização, exportação e importação do Quadrante antigo.
 

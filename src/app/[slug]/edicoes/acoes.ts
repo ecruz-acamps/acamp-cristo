@@ -18,7 +18,7 @@ export async function criar(slug: string, dados: FormData) {
 export async function acao(slug: string, edicaoId: string, dados: FormData) {
   const { contaId, acampamento } = await exigirAcesso(slug, "prefichas.editar");
   const tipo = String(dados.get("acao")), ficha = String(dados.get("ficha") ?? ""), a = acampamento.id;
-  let ok = false;
+  let ok = false, trava = false;
   try {
     ok = await noContexto(contaId, a, async (tx) => {
       let feito = false;
@@ -30,6 +30,6 @@ export async function acao(slug: string, edicaoId: string, dados: FormData) {
         values (${a}, ${contaId}, ${"edicao." + tipo}, ${tx.json({ edicao: edicaoId, ficha })})`;
       return feito;
     });
-  } catch { ok = false; }
-  redirect(`/${slug}/edicoes/${edicaoId}${ok ? "" : "?erro=1"}`);
+  } catch (e) { ok = false; trava = String(e).includes("TRAVA"); }
+  redirect(`/${slug}/edicoes/${edicaoId}${ok ? "" : trava ? "?erro=trava" : "?erro=1"}`);
 }

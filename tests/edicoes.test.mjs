@@ -35,6 +35,15 @@ test("incluir confirma e não duplica", async () => {
 test("não usa tribo de outro acampamento", async () => {
   await assert.rejects(como((tx) => definirTribo(tx, edicao, ficha, triboB)), /foreign key/);
 });
+test("trava de separação vale na troca manual", async () => {
+  const [{ id: outra }] = await dono`insert into app.pre_ficha (acampamento_id, modalidade, nome_completo, data_nascimento, telefone, cidade, uf, dados, termos_aceitos)
+    values (${A}, 'juvenil', 'Outra', '2000-01-01', '48988888888', 'X', 'SC', '{}', '[]') returning id`;
+  await como((tx) => incluir(tx, A, edicao, outra));
+  await dono`insert into app.separacao (acampamento_id, edicao_id, ficha_a, ficha_b) values (${A}, ${edicao}, ${ficha}, ${outra})`;
+  const [t] = await dono`select id from app.tribo where acampamento_id = ${A} limit 1`;
+  assert.equal(await como((tx) => definirTribo(tx, edicao, ficha, t.id)), true);
+  await assert.rejects(como((tx) => definirTribo(tx, edicao, outra, t.id)), /TRAVA/);
+});
 test("encerrar marca participação e trava a edição", async () => {
   assert.equal(await como((tx) => encerrar(tx, A, edicao)), true);
   assert.equal(await status(), "participou");
