@@ -34,11 +34,36 @@ export async function sair() {
   jar.delete(COOKIE);
 }
 
-export async function exigirConta(): Promise<string> {
+async function sessao() {
   const t = (await cookies()).get(COOKIE)?.value;
-  const [r] = t ? await db()`select app.sessao_conta(${resumo(t)}) as id` : [];
-  if (!r?.id) redirect("/login");
-  return r.id;
+  const [r] = t ? await db()`select * from app.sessao_dados(${resumo(t)})` : [];
+  if (!r) redirect("/login");
+  return { hash: resumo(t!), id: r.conta_id as string, email: r.email as string, trocar: r.trocar as boolean };
+}
+
+/** Quem está com senha provisória só consegue chegar à tela de senha. */
+export async function exigirConta(): Promise<string> {
+  const s = await sessao();
+  if (s.trocar) redirect("/conta");
+  return s.id;
+}
+
+export async function contaDaSessao() {
+  const { email, trocar } = await sessao();
+  return { email, trocar };
+}
+
+export async function trocarSenha(atual: string, nova: string): Promise<"ok" | "atual" | "curta" | "igual"> {
+  const s = await sessao();
+  if (nova.length < 10 || nova.length > 200) return "curta";
+  if (nova === atual) return "igual";
+  const [c] = await db()`select * from app.login_buscar(${s.email})`;
+  if (c.bloqueado || !(await conferirSenha(atual, c.senha_hash))) {
+    await db()`select app.login_falhou(${s.email})`;
+    return "atual";
+  }
+  await db()`select app.senha_trocar(${s.hash}, ${await gerarHash(nova)})`;
+  return "ok";
 }
 
 export async function meusAcampamentos(contaId: string) {

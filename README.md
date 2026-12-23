@@ -24,6 +24,14 @@ Os backups ficam na própria máquina e não são apagados sozinhos; copie para 
 
 A aplicação escuta em `127.0.0.1:4005`; publique pelo túnel Cloudflare.
 
+## Backup, restauração e senhas
+
+- **Backup automático:** o container `backup` grava um dump por dia em `backups/` e guarda 14 dias. Os arquivos são do
+  root. **Copie-os para outra máquina**, junto com o `.env`: backup no mesmo disco não protege contra a perda do servidor.
+- **Restaurar:** `sudo ./restaurar.sh backups/auto-AAAA-MM-DD.dump` (antes, ele salva o banco atual).
+- **Senha esquecida:** o administrador redefine em Usuários e perfis. Se a pessoa está em mais de um acampamento, ou é o
+  único administrador: `./redefinir-senha.sh email`. Não há recuperação por e-mail.
+
 ## Importar a fila do app antigo
 
 Uma instância antiga corresponde a um acampamento. Crie o acampamento novo antes.

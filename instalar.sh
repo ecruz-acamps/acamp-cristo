@@ -36,10 +36,11 @@ for v in POSTGRES_PASSWORD APP_DB_PASSWORD; do
   grep -Eq "^$v=.+" .env || erro "Preencha $v no arquivo .env."
 done
 
+(umask 077; mkdir -p backups)
+
 # ---------- Backup antes de atualizar ----------
 if [ -n "$volume" ]; then
   info "Fazendo backup do banco antes de atualizar"
-  (umask 077; mkdir -p backups)
   dc up -d --wait db
   arquivo="backups/acamp-$(date +%Y%m%d-%H%M%S).dump"
   (umask 077; dc exec -T db pg_dump -U postgres -Fc acamp > "$arquivo.parcial") || erro "O backup falhou. Nada foi atualizado."

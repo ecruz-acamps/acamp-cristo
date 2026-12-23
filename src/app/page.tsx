@@ -13,6 +13,7 @@ export default async function Inicio() {
   return (<>
     <h1>Seus acampamentos</h1>
     <ul>{lista.map((a) => <li key={a.id}><Link href={`/${a.slug}`}>{a.nome}</Link></li>)}</ul>
+    <p><a href="/conta">Trocar minha senha</a></p>
     <form action={acaoSair}><button>Sair</button></form>
   </>);
 }

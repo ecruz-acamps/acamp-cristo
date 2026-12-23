@@ -26,5 +26,14 @@ services:
       COOKIE_INSEGURO: ${COOKIE_INSEGURO:-0}
     ports: ["127.0.0.1:4005:4005"]
     depends_on: { migrar: { condition: service_completed_successfully } }
+  backup:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      TZ: America/Sao_Paulo
+    volumes: ["./backups:/backups", "./scripts/backup.sh:/backup.sh:ro"]
+    entrypoint: ["bash", "/backup.sh"]
+    depends_on: { migrar: { condition: service_completed_successfully } }
 volumes:
   dados:
