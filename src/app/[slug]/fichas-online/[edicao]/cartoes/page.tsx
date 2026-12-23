@@ -15,17 +15,19 @@ export default async function Cartoes({ params }: { params: Promise<{ slug: stri
     return e ? { e, fichas: await tx`select f.numero, f.contra_senha, n.nome as nucleo from app.ficha_online f join app.nucleo n on n.id = f.nucleo_id
       where f.edicao_id = ${edicao} and f.status = 'DISPONIVEL' order by n.nome, f.numero` } : null;
   });
-  if (!d?.e.ficha_codigo) return (<><p><Link href={`/${slug}/fichas-online/${edicao}`}>← Voltar</Link></p><p>Abra a ficha online uma vez para gerar o endereço dos cartões.</p></>);
+  if (!d?.e.ficha_codigo) return (<div data-tela><Link href={`/${slug}/fichas-online/${edicao}`} className="btn-link text-sm">← Voltar</Link><p className="mt-2">Abra a ficha online uma vez para gerar o endereço dos cartões.</p></div>);
   const h = await headers();
   const link = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}/${slug}/ficha/${d.e.ficha_codigo}`;
-  return (<>
-    <p className="naoimprime"><Link href={`/${slug}/fichas-online/${edicao}`}>← Voltar</Link> · <Imprimir /></p>
-    <div className="cartoes">{d.fichas.map((f) => (
-      <div className="cartao" key={f.numero}>
-        <small>{acampamento.nome} · {d.e.numero}º {d.e.rotulo}</small>
-        <p>Nº <strong>{f.numero}</strong> · Contra-senha <strong>{formatarSenha(f.contra_senha)}</strong></p>
-        <small>Preencha em: {link}<br />Núcleo: {f.nucleo}</small>
-      </div>))}</div>
-    {!d.fichas.length && <p>Nenhum cartão sem preencher.</p>}
-  </>);
+  return (
+    <div data-tela>
+      <div className="naoimprime flex items-center gap-3 mb-4"><Link href={`/${slug}/fichas-online/${edicao}`} className="btn-link text-sm">← Voltar</Link><Imprimir classe="qd-btn-ghost text-sm" /></div>
+      <div className="grid gap-3 sm:grid-cols-2 print:grid-cols-2">{d.fichas.map((f) => (
+        <div className="border-2 border-dashed border-gray-400 rounded-lg p-3 bg-white break-inside-avoid [overflow-wrap:anywhere]" key={f.numero}>
+          <div className="text-xs text-[var(--ink-soft)]">{acampamento.nome} · {d.e.numero}º {d.e.rotulo}</div>
+          <p className="my-2">Nº <strong>{f.numero}</strong> · Contra-senha <strong>{formatarSenha(f.contra_senha)}</strong></p>
+          <div className="text-xs text-[var(--ink-soft)]">Preencha em: {link}<br />Núcleo: {f.nucleo}</div>
+        </div>))}</div>
+      {!d.fichas.length && <p>Nenhum cartão sem preencher.</p>}
+    </div>
+  );
 }

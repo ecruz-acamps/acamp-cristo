@@ -1,3 +1,4 @@
+import { Aviso, Tabela, TD, Titulo } from "../../../ui";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
@@ -31,25 +32,32 @@ export default async function Lista({ params, searchParams }: {
   const contar = (s: string) => d.fichas.filter((f) => f.status === s).length;
   const botao = acao.bind(null, slug, edicao);
   const aberta = !d.e.encerrada_em;
-  return (<>
-    <p><Link href={`/${slug}/fichas-online`}>← Fichas online</Link></p>
-    <h1>Fichas online · {d.e.numero}º {d.e.rotulo}</h1>
-    {ok && <p><strong>Salvo.</strong></p>}
-    {aviso && <p className="erro">{aviso}</p>}
-    <p>{d.e.ficha_aberta ? "Aberta." : "Fechada."} {link && <>Endereço para preencher: <a href={link}>{link}</a></>}</p>
-    {gestor && aberta && (<form action={botao}><button name="acao" value={d.e.ficha_aberta ? "fechar" : "abrir"}>{d.e.ficha_aberta ? "Fechar ficha online" : "Abrir ficha online"}</button></form>)}
-    {gestor && aberta && (<><h2>Criar cartões</h2>
-      <form action={botao}><input type="hidden" name="acao" value="faixa" />
-        <select name="nucleo" required><option value="">Núcleo</option>{d.nucleos.map((n) => <option key={n.id} value={n.id}>{n.nome}</option>)}</select>{" "}
-        <input name="de" inputMode="numeric" placeholder="de" size={5} required />{" "}<input name="ate" inputMode="numeric" placeholder="até" size={5} required />{" "}
-        <button>Criar</button></form>
-      {!d.nucleos.length && <p><small>Cadastre os núcleos antes de criar cartões.</small></p>}</>)}
-    <h2>Cartões</h2>
-    <p>{d.fichas.length} no total · {contar("DISPONIVEL")} não preenchidas · {contar("ENVIADA")} aguardando o núcleo · {contar("DEVOLVIDA")} devolvidas · {contar("APROVADA")} aprovadas</p>
-    {d.fichas.length > 0 && <p><Link href={`${base}/cartoes`}>Imprimir cartões</Link></p>}
-    <table><thead><tr><th>Nº</th><th>Contra-senha</th><th>Nome</th><th>Situação</th></tr></thead><tbody>{d.fichas.map((f) => (
-      <tr key={f.id}><td><Link href={`${base}/${f.id}`}>{f.numero}</Link></td><td><code>{formatarSenha(f.contra_senha)}</code></td>
-        <td>{f.nome ?? "—"}<br /><small>{f.nucleo}</small></td><td>{f.status === "ENVIADA" ? <strong>{ROTULOS[f.status]}</strong> : ROTULOS[f.status]}</td></tr>))}</tbody></table>
-    {!d.fichas.length && <p>{gestor ? "Nenhum cartão criado." : "Nenhum cartão para os seus núcleos."}</p>}
-  </>);
+  return (
+    <div data-tela>
+      <Link href={`/${slug}/fichas-online`} className="btn-link text-sm">← Fichas online</Link>
+      <Titulo texto="Fichas online" sub={`${d.e.numero}º ${d.e.rotulo} · ${d.e.ficha_aberta ? "aberta" : "fechada"}`}>
+        {gestor && aberta && <form action={botao}><button name="acao" value={d.e.ficha_aberta ? "fechar" : "abrir"} className="btn-primary px-4 py-2 text-sm">{d.e.ficha_aberta ? "Fechar ficha online" : "Abrir ficha online"}</button></form>}
+      </Titulo>
+      <Aviso erro={!!aviso}>{aviso ?? (ok ? "Salvo." : null)}</Aviso>
+      {link && <div className="card p-4 mb-4 text-sm break-all">Endereço para preencher: <a href={link} className="btn-link">{link}</a></div>}
+      {gestor && aberta && (
+        <form action={botao} className="card p-4 mb-4 flex flex-wrap items-center gap-2"><input type="hidden" name="acao" value="faixa" />
+          <span className="text-sm font-medium text-[var(--ink)] mr-1">Criar cartões</span>
+          <select name="nucleo" required className="input text-sm !w-auto"><option value="">Núcleo</option>{d.nucleos.map((n) => <option key={n.id} value={n.id}>{n.nome}</option>)}</select>
+          <input name="de" inputMode="numeric" placeholder="de" required className="input text-sm w-20" />
+          <input name="ate" inputMode="numeric" placeholder="até" required className="input text-sm w-20" />
+          <button className="qd-btn-ghost text-sm">Criar</button>
+          {!d.nucleos.length && <span className="text-xs text-[var(--signal)]">Cadastre os núcleos antes de criar cartões.</span>}
+        </form>)}
+      <p className="mb-3 text-sm text-[var(--ink-soft)]">{d.fichas.length} no total · {contar("DISPONIVEL")} não preenchidas · {contar("ENVIADA")} aguardando o núcleo · {contar("DEVOLVIDA")} devolvidas · {contar("APROVADA")} aprovadas
+        {d.fichas.length > 0 && <> · <Link href={`${base}/cartoes`} className="btn-link">Imprimir cartões</Link></>}</p>
+      <Tabela colunas={["Nº", "Contra-senha", "Nome", "Situação"]}>
+        {d.fichas.map((f) => <tr key={f.id}><td className={TD}><Link href={`${base}/${f.id}`} className="btn-link">{f.numero}</Link></td>
+          <td className={`${TD} font-mono`}>{formatarSenha(f.contra_senha)}</td>
+          <td className={TD}>{f.nome ?? "—"}<div className="text-xs text-[var(--ink-soft)]/60">{f.nucleo}</div></td>
+          <td className={`${TD} ${f.status === "ENVIADA" ? "font-bold" : ""}`}>{ROTULOS[f.status]}</td></tr>)}
+        {!d.fichas.length && <tr><td colSpan={4} className={`${TD} text-[var(--ink-soft)]/60`}>{gestor ? "Nenhum cartão criado." : "Nenhum cartão para os seus núcleos."}</td></tr>}
+      </Tabela>
+    </div>
+  );
 }

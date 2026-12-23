@@ -1,3 +1,4 @@
+import { Aviso, Tabela, TD, Titulo } from "../../../../ui";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { exigirAcesso } from "@/lib/auth";
@@ -44,30 +45,32 @@ export default async function Ficha({ params, searchParams }: {
     ...d.responsaveis.map((r: Record<string, string>, i: number): [string, string] => [`Responsável ${i + 1}`, `${r.nome} (${r.parentesco}) · ${r.telefone}`]),
     ["Assinatura digital", d.assinatura],
   ] : [];
-  return (<>
-    <p className="naoimprime"><Link href={base}>← Lista</Link></p>
-    <h1>Ficha nº {f.numero}{d ? ` · ${d.nome}` : ""}</h1>
-    <p>{acampamento.nome} · {f.edicao_numero}º {f.rotulo} · núcleo {f.nucleo} · <strong>{ROTULOS[f.status]}</strong></p>
-    {ok && <p className="naoimprime"><strong>Salvo.</strong></p>}
-    {aviso && <p className="erro naoimprime">{aviso}</p>}
-    {f.motivo_devolucao && <p>Correção pedida: {f.motivo_devolucao}</p>}
-    {f.selfie && <img className="selfie" src={`${base}/${id}/selfie`} alt={`Selfie da ficha ${f.numero}`} />}
-    {d && (<><table><tbody>{linhas.map(([k, v]) => <tr key={k}><th>{k}</th><td>{String(v ?? "—")}</td></tr>)}</tbody></table>
-      <h2>Termos aceitos</h2>{(f.termos_aceitos as string[]).map((t, i) => <p key={i}><small>{t}</small></p>)}
-      <p><small>Enviada em {new Date(f.enviada_em).toLocaleString("pt-BR")}{f.aprovada_em ? ` · aprovada em ${new Date(f.aprovada_em).toLocaleString("pt-BR")}` : ""}</small></p></>)}
-    <div className="naoimprime">
-      {d && <p><Imprimir texto="Imprimir ou salvar em PDF" /></p>}
-      {!f.encerrada_em && (<>
-        {f.status === "ENVIADA" && (<>
-          <form action={botao}>{oculto("aprovar")}<button>Aprovar e incluir na edição</button></form>
-          <form className="col" action={botao}>{oculto("devolver")}<label>O que precisa corrigir<input name="motivo" required maxLength={500} /></label><button>Devolver</button></form></>)}
-        {f.status !== "APROVADA" && (<><p>Contra-senha: <code>{formatarSenha(f.contra_senha)}</code></p>
-          <form action={botao}>{oculto("senha")}<button>Trocar contra-senha (cartão perdido)</button></form></>)}
-        {f.na_edicao ? <p><Link href={`/${slug}/fichas/${edicao}`}>Desistência depois de aprovada: em Fichas dos neocampistas</Link> (quem edita pré-fichas).</p>
-          : f.status === "DISPONIVEL"
-          ? <form action={botao}>{oculto("excluir")}<button>Excluir este cartão</button></form>
-          : <form className="col" action={botao}>{oculto("desistir")}<h2>Desistiu</h2><label>Motivo<input name="motivo" required maxLength={500} /></label><button>Registrar desistência</button></form>}
-      </>)}
+  return (
+    <div data-tela className="max-w-3xl">
+      <Link href={base} className="naoimprime btn-link text-sm">← Lista</Link>
+      <Titulo texto={`Ficha nº ${f.numero}${d ? ` · ${d.nome}` : ""}`} sub={`${acampamento.nome} · ${f.edicao_numero}º ${f.rotulo} · núcleo ${f.nucleo} · ${ROTULOS[f.status]}`} />
+      <div className="naoimprime"><Aviso erro={!!aviso}>{aviso ?? (ok ? "Salvo." : null)}</Aviso></div>
+      {f.motivo_devolucao && <Aviso erro>Correção pedida: {f.motivo_devolucao}</Aviso>}
+      {f.selfie && <img className="w-36 h-36 object-cover rounded-lg mb-4" src={`${base}/${id}/selfie`} alt={`Selfie da ficha ${f.numero}`} />}
+      {d && (<>
+        <Tabela>{linhas.map(([k, v]) => <tr key={k}><th className={`${TD} text-left text-xs font-medium text-[var(--ink-soft)]/70 w-56`}>{k}</th><td className={TD}>{String(v ?? "—")}</td></tr>)}</Tabela>
+        <h2 className="font-semibold text-[var(--ink)] mb-2">Termos aceitos</h2>
+        {(f.termos_aceitos as string[]).map((t, i) => <p key={i} className="text-xs text-[var(--ink-soft)] mb-2">{t}</p>)}
+        <p className="text-xs text-[var(--ink-soft)]/60 mb-4">Enviada em {new Date(f.enviada_em).toLocaleString("pt-BR")}{f.aprovada_em ? ` · aprovada em ${new Date(f.aprovada_em).toLocaleString("pt-BR")}` : ""}</p></>)}
+      <div className="naoimprime space-y-4">
+        {d && <Imprimir texto="Imprimir ou salvar em PDF" classe="qd-btn-ghost text-sm" />}
+        {!f.encerrada_em && (<>
+          {f.status === "ENVIADA" && (<div className="card p-4 space-y-3">
+            <form action={botao}>{oculto("aprovar")}<button className="btn-primary px-4 py-2 text-sm">Aprovar e incluir na edição</button></form>
+            <form className="space-y-2" action={botao}>{oculto("devolver")}<label className="block text-xs text-[var(--ink-soft)]/70 space-y-1">O que precisa corrigir<input name="motivo" required maxLength={500} className="input text-sm w-full" /></label><button className="qd-btn-ghost text-sm">Devolver</button></form></div>)}
+          {f.status !== "APROVADA" && (<div className="card p-4 flex flex-wrap items-center gap-3 text-sm"><span>Contra-senha: <code className="font-mono font-bold">{formatarSenha(f.contra_senha)}</code></span>
+            <form action={botao}>{oculto("senha")}<button className="qd-btn-ghost text-sm">Trocar contra-senha (cartão perdido)</button></form></div>)}
+          {f.na_edicao ? <p className="text-sm"><Link href={`/${slug}/fichas/${edicao}`} className="btn-link">Desistência depois de aprovada: em Fichas dos neocampistas</Link> (quem edita pré-fichas).</p>
+            : f.status === "DISPONIVEL"
+            ? <form action={botao}>{oculto("excluir")}<button className="btn-danger-link">Excluir este cartão</button></form>
+            : <form className="card p-4 space-y-3" action={botao}>{oculto("desistir")}<h2 className="font-semibold text-[var(--ink)]">Desistiu</h2><label className="block text-xs text-[var(--ink-soft)]/70 space-y-1">Motivo<input name="motivo" required maxLength={500} className="input text-sm w-full" /></label><button className="btn-danger-link">Registrar desistência</button></form>}
+        </>)}
+      </div>
     </div>
-  </>);
+  );
 }

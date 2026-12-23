@@ -1,3 +1,4 @@
+import { Aviso, Titulo } from "../../../../ui";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { exigirAcesso } from "@/lib/auth";
@@ -26,13 +27,16 @@ export default async function Ficha({ params }: { params: Promise<{ slug: string
     telefone: f.telefone, cpf: s(f.dados.cpf), endereco: s(f.dados.logradouro), bairro: s(f.dados.bairro), cidade: f.cidade, uf: f.uf,
     altura: s(f.altura), peso: s(f.peso), camiseta: s(f.camiseta), forma: s(f.pagamento_forma), pago: f.pago ? "1" : "", observacao: s(f.observacao),
   };
-  return (<>
-    <p><Link href={`/${slug}/fichas/${id}`}>← Fichas</Link></p>
-    <h1>{f.nome_completo}</h1>
-    {!f.na_edicao && <p>Está na fila e ainda não nesta edição. Ao salvar, a pessoa é incluída.</p>}
-    <Formulario salvar={salvar.bind(null, slug, id, ficha)} valores={valores} nucleos={d.nucleos as never} base={`/${slug}/fichas/${id}`} desabilitado={!editar} />
-    {editar && f.na_edicao && (<form className="col" action={acao.bind(null, slug, id)}><h2>Desistiu</h2>
-      <input type="hidden" name="acao" value="desistir" /><input type="hidden" name="ficha" value={ficha} />
-      <label>Motivo<input name="motivo" required maxLength={500} /></label><button>Registrar desistência</button></form>)}
-  </>);
+  return (
+    <div data-tela className="max-w-2xl">
+      <Link href={`/${slug}/fichas/${id}`} className="btn-link text-sm">← Fichas</Link>
+      <Titulo texto={f.nome_completo} />
+      {!f.na_edicao && <Aviso>Está na fila e ainda não nesta edição. Ao salvar, a pessoa é incluída.</Aviso>}
+      <div className="card p-4 mb-4"><Formulario salvar={salvar.bind(null, slug, id, ficha)} valores={valores} nucleos={d.nucleos as never} base={`/${slug}/fichas/${id}`} desabilitado={!editar} /></div>
+      {editar && f.na_edicao && (
+        <form className="card p-4 space-y-3" action={acao.bind(null, slug, id)}><h2 className="font-semibold text-[var(--ink)]">Desistiu</h2>
+          <input type="hidden" name="acao" value="desistir" /><input type="hidden" name="ficha" value={ficha} />
+          <label className="block text-xs text-[var(--ink-soft)]/70 space-y-1">Motivo<input name="motivo" required maxLength={500} className="input text-sm w-full" /></label><button className="btn-danger-link">Registrar desistência</button></form>)}
+    </div>
+  );
 }

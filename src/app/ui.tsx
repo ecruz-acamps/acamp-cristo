@@ -17,6 +17,7 @@ export function Titulo({ texto, sub, children }: { texto: React.ReactNode; sub?:
 }
 
 export function Aviso({ erro, children }: { erro?: boolean; children: React.ReactNode }) {
+  if (!children) return null;
   return erro
     ? <p role="alert" className="card p-3 mb-4 text-sm font-medium text-[var(--signal)]">{children}</p>
     : <p role="status" className="mb-4 rounded-lg border border-green-600/40 bg-green-600/10 px-4 py-2 text-sm text-green-800">{children}</p>;

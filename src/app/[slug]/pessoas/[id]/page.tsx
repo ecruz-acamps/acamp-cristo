@@ -1,3 +1,4 @@
+import { Aviso, Tabela, TD, Titulo } from "../../../ui";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { exigirAcesso } from "@/lib/auth";
@@ -25,33 +26,39 @@ export default async function Pessoa({ params, searchParams }: {
   });
   if (!d) notFound();
   const editar = pode(permissoes, "quadrante.editar"), admin = pode(permissoes, "*");
-  return (<>
-    <p><Link href={`/${slug}/pessoas`}>← Pessoas</Link></p>
-    <h1>{d.p.nome}</h1>
-    {ok && <p><strong>Salvo.</strong></p>}
-    {erro && <p className="erro">Não foi possível salvar. Confira os campos.</p>}
-    {existe && <p className="erro">Já existe alguém com esse nome. Confira se é a mesma pessoa antes de cadastrar outra.</p>}
-    {existe && editar && (<form className="col" action={salvar.bind(null, slug, null)}>
-      <details><summary>É outra pessoa (homônimo)</summary><div className="col"><input type="hidden" name="homonimo" value="1" /><Campos p={{ nome: d.p.nome }} /><button>Cadastrar assim mesmo</button></div></details></form>)}
-    {d.p.bloqueada_em && <p className="erro">Bloqueada para servir. {d.p.bloqueio_motivo}</p>}
-    {d.g.ate && <p className="erro">Na geladeira até {d.g.ate}.{!admin && " Consulte o diretor espiritual."}</p>}
-    <form className="col" action={salvar.bind(null, slug, id)}>
-      <fieldset className="col" disabled={!editar}><Campos p={d.p as never} />{editar && <button>Salvar</button>}</fieldset></form>
-    <h2>Já serviu</h2>
-    <ul>{d.serviu.map((s, i) => <li key={i}>{s.numero}º {s.rotulo} · {s.setor} · {s.funcao.toLowerCase()}{s.status !== "ATIVO" ? ` · ${s.status.toLowerCase()}` : ""}</li>)}</ul>
-    {!d.serviu.length && <p>Nunca.</p>}
-    {admin && (<><h2>Geladeira</h2>
-      <ul>{d.registros.map((r, i) => <li key={i}>até {r.ate} · {r.motivo} · pedido por {r.solicitado_por}{r.retirada_em ? " · retirada" : ""}</li>)}</ul>
-      {d.g.ate
-        ? <form action={geladeira.bind(null, slug, id)}><input type="hidden" name="acao" value="tirar" /><button>Tirar da geladeira</button></form>
-        : <form className="col" action={geladeira.bind(null, slug, id)}>
-            <label>Até quando<input type="date" name="ate" min={d.g.hoje} required /></label>
-            <label>Motivo<textarea name="motivo" required minLength={3} maxLength={1000} rows={2} /></label>
-            <label>Quem solicitou<input name="solicitado" required minLength={3} maxLength={150} /></label>
-            <button>Colocar na geladeira</button></form>}</>)}
-    {admin && (d.p.bloqueada_em
-      ? <form action={bloquear.bind(null, slug, id)}><input type="hidden" name="acao" value="desbloquear" /><button>Desbloquear</button></form>
-      : <form className="col" action={bloquear.bind(null, slug, id)}><h2>Bloquear para servir</h2><input type="hidden" name="acao" value="bloquear" />
-          <label>Motivo<input name="motivo" required maxLength={500} /></label><button>Bloquear</button></form>)}
-  </>);
+  return (
+    <div data-tela className="max-w-2xl">
+      <Link href={`/${slug}/pessoas`} className="btn-link text-sm">← Pessoas</Link>
+      <Titulo texto={d.p.nome} />
+      <Aviso erro={!!erro || !!existe}>{erro ? "Não foi possível salvar. Confira os campos." : existe ? "Já existe alguém com esse nome. Confira se é a mesma pessoa antes de cadastrar outra." : ok ? "Salvo." : null}</Aviso>
+      {d.p.bloqueada_em && <Aviso erro>Bloqueada para servir. {d.p.bloqueio_motivo}</Aviso>}
+      {d.g.ate && <Aviso erro>Na geladeira até {d.g.ate}.{!admin && " Consulte o diretor espiritual."}</Aviso>}
+      {existe && editar && (
+        <details className="card p-4 mb-4"><summary className="cursor-pointer text-sm font-medium">É outra pessoa (homônimo)</summary>
+          <form className="mt-3 space-y-3" action={salvar.bind(null, slug, null)}><input type="hidden" name="homonimo" value="1" /><Campos p={{ nome: d.p.nome }} /><button className="btn-primary px-4 py-2 text-sm">Cadastrar assim mesmo</button></form></details>)}
+      <form className="card p-4 mb-4" action={salvar.bind(null, slug, id)}>
+        <fieldset className="space-y-3" disabled={!editar}><Campos p={d.p as never} />{editar && <button className="btn-primary px-4 py-2 text-sm">Salvar</button>}</fieldset>
+      </form>
+      <Tabela titulo="Já serviu" colunas={["Missão", "Setor", "Função", "Situação"]}>
+        {d.serviu.map((s, i) => <tr key={i}><td className={TD}>{s.numero}º {s.rotulo}</td><td className={TD}>{s.setor}</td><td className={TD}>{s.funcao.toLowerCase()}</td><td className={TD}>{s.status.toLowerCase()}</td></tr>)}
+        {!d.serviu.length && <tr><td colSpan={4} className={`${TD} text-[var(--ink-soft)]/60`}>Nunca.</td></tr>}
+      </Tabela>
+      {admin && (
+        <div className="card p-4 mb-4 space-y-3">
+          <h2 className="font-semibold text-[var(--ink)]">🧊 Geladeira</h2>
+          <ul className="text-sm space-y-1">{d.registros.map((r, i) => <li key={i}>até {r.ate} · {r.motivo} · pedido por {r.solicitado_por}{r.retirada_em ? " · retirada" : ""}</li>)}</ul>
+          {d.g.ate
+            ? <form action={geladeira.bind(null, slug, id)}><input type="hidden" name="acao" value="tirar" /><button className="qd-btn-ghost text-sm">Tirar da geladeira</button></form>
+            : <form className="space-y-3" action={geladeira.bind(null, slug, id)}>
+                <label className="block text-xs text-[var(--ink-soft)]/70 space-y-1">Até quando<input type="date" name="ate" min={d.g.hoje} required className="input text-sm w-full" /></label>
+                <label className="block text-xs text-[var(--ink-soft)]/70 space-y-1">Motivo<textarea name="motivo" required minLength={3} maxLength={1000} rows={2} className="input text-sm w-full" /></label>
+                <label className="block text-xs text-[var(--ink-soft)]/70 space-y-1">Quem solicitou<input name="solicitado" required minLength={3} maxLength={150} className="input text-sm w-full" /></label>
+                <button className="qd-btn-ghost text-sm">Colocar na geladeira</button></form>}
+        </div>)}
+      {admin && (d.p.bloqueada_em
+        ? <form action={bloquear.bind(null, slug, id)}><input type="hidden" name="acao" value="desbloquear" /><button className="qd-btn-ghost text-sm">Desbloquear</button></form>
+        : <form className="card p-4 space-y-3" action={bloquear.bind(null, slug, id)}><h2 className="font-semibold text-[var(--ink)]">Bloquear para servir</h2><input type="hidden" name="acao" value="bloquear" />
+            <label className="block text-xs text-[var(--ink-soft)]/70 space-y-1">Motivo<input name="motivo" required maxLength={500} className="input text-sm w-full" /></label><button className="btn-danger-link">Bloquear</button></form>)}
+    </div>
+  );
 }
