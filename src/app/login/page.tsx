@@ -6,7 +6,7 @@ import { Faixa } from "../faixa";
 
 async function acao(dados: FormData) {
   "use server";
-  const ok = await entrar(String(dados.get("email")).trim().toLowerCase(), String(dados.get("senha")));
+  const ok = await entrar(String(dados.get("email")).trim().toLowerCase(), String(dados.get("senha")), String(dados.get("codigo") ?? ""));
   redirect(ok ? "/" : "/login?erro=1");
 }
 
@@ -35,6 +35,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
         <div className="space-y-3">
           <input name="email" type="email" required placeholder="E-mail" autoComplete="username" className="input" />
           <input name="senha" type="password" required placeholder="Senha" autoComplete="current-password" className="input" />
+          <input name="codigo" inputMode="text" autoComplete="one-time-code" maxLength={20} placeholder="Código (se usa duas etapas)" aria-label="Código de duas etapas" className="input" />
         </div>
         {erro && <p className="text-signal text-sm">Não foi possível entrar. Confira os dados ou aguarde 15 minutos.</p>}
         <button className="btn-primary w-full py-2.5">Entrar</button>

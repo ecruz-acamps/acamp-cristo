@@ -135,7 +135,6 @@ neocampistas, logins, geladeira, evangelização, fotos nem inscrições de serv
 
 ## Ainda falta
 
-- Login em duas etapas.
 - Avisos por push e envio automático do link de acompanhamento.
 - PDF próprio da ficha online e conta do participante.
 
@@ -144,6 +143,10 @@ neocampistas, logins, geladeira, evangelização, fotos nem inscrições de serv
 - Configurações → Logo e cores: logo em PNG (reduzida no navegador) e duas cores por acampamento. Cores sem contraste são recusadas.
 - Edições: as setas ↑↓ definem a ordem das missões nas listas e no seletor.
 - Configurações → Pix e WhatsApp: texto usado em "Copiar mensagem" e "WhatsApp" das fichas online.
+
+## Login em duas etapas
+
+Cada pessoa liga em **Minha senha** (`/conta`), com um aplicativo autenticador, e recebe 8 códigos de reserva. Redefinir a senha não desliga. Se perder o celular e os códigos, o responsável pelo servidor roda `./desligar-duas-etapas.sh email`. O servidor precisa estar com o relógio certo.
 
 ## Testes
 

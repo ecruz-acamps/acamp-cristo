@@ -5,16 +5,17 @@ import { notFound, redirect } from "next/navigation";
 import { db, noContexto } from "./db";
 import { conferirSenha, gerarHash } from "./senha.mjs";
 import { pode } from "./permissoes.mjs";
+import { conferirCodigo, gerarReservas, gerarSegredo, resumoReserva } from "./totp.mjs";
 
 const COOKIE = "sessao";
 const resumo = (t: string) => createHash("sha256").update(t).digest("hex");
 const hashFalso = gerarHash("conta-inexistente"); // iguala o tempo de resposta
 
-export async function entrar(email: string, senha: string) {
+export async function entrar(email: string, senha: string, digitado = "") {
   const [c] = await db()`select * from app.login_buscar(${email})`;
   if (c.bloqueado) return false;
   const ok = await conferirSenha(senha, c.senha_hash ?? (await hashFalso));
-  if (!ok || !c.id) {
+  if (!ok || !c.id || !(await segundaEtapa(email, digitado))) {
     await db()`select app.login_falhou(${email})`;
     return false;
   }
@@ -25,6 +26,49 @@ export async function entrar(email: string, senha: string) {
     secure: process.env.COOKIE_INSEGURO !== "1",
   });
   return true;
+}
+
+/** Senha certa não basta para quem ligou as duas etapas. Aceita o código do aplicativo ou um de reserva. */
+async function segundaEtapa(email: string, digitado: string) {
+  const [t] = await db()`select * from app.totp_buscar(${email})`;
+  if (!t) return true;
+  const passo = conferirCodigo(t.segredo, digitado);
+  const [r] = passo !== null
+    ? await db()`select app.totp_usar(${t.conta_id}, ${passo}) as ok`
+    : await db()`select app.totp_reserva_usar(${t.conta_id}, ${resumoReserva(digitado)}) as ok`;
+  return r.ok as boolean;
+}
+
+export async function estadoDuasEtapas() {
+  const s = await sessao();
+  const [e] = await db()`select * from app.totp_estado(${s.hash})`;
+  return { email: s.email, ativo: e.ativo as boolean, pendente: e.pendente as string | null, reservas: e.reservas as number };
+}
+
+/** Passos da ativação e desativação; todos pedem a senha ou o código de novo. */
+export async function duasEtapas(passo: "preparar" | "ativar" | "desativar", senha: string, digitado: string):
+  Promise<{ erro?: string; reservas?: string[] }> {
+  const s = await sessao();
+  if (s.trocar) redirect("/conta");
+  const [c] = await db()`select * from app.login_buscar(${s.email})`;
+  if (c.bloqueado) return { erro: "Muitas tentativas. Aguarde 15 minutos." };
+  const errou = async (erro: string) => { await db()`select app.login_falhou(${s.email})`; return { erro }; };
+  if (passo !== "ativar" && !(await conferirSenha(senha, c.senha_hash))) return errou("Senha incorreta.");
+  if (passo === "preparar") {
+    await db()`select app.totp_preparar(${s.hash}, ${gerarSegredo()})`;
+    return {};
+  }
+  if (passo === "desativar") {
+    if (!(await segundaEtapa(s.email, digitado))) return errou("Código incorreto ou já usado.");
+    await db()`select app.totp_desativar(${s.hash})`;
+    return {};
+  }
+  const [e] = await db()`select * from app.totp_estado(${s.hash})`;
+  const usado = e.pendente ? conferirCodigo(e.pendente, digitado) : null;
+  if (usado === null) return errou("Código incorreto. Confira a hora do celular.");
+  const reservas = gerarReservas();
+  await db()`select app.totp_ativar(${s.hash}, ${usado}, ${reservas.map(resumoReserva)})`;
+  return { reservas };
 }
 
 export async function sair() {
