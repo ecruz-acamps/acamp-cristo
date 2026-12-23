@@ -62,6 +62,16 @@ Na virada: pare o formulário antigo, importe e só então divulgue o novo.
 - **Falta:** sorteio de tribos, geladeira e demais bloqueios, inscrição pública de servos,
   evangelização, exportação e importação do Quadrante antigo.
 
+## Importar o Quadrante antigo
+
+Baixe uma cópia do banco no app antigo (Configurações, backup) e rode, primeiro em simulação:
+
+    DATABASE_ADMIN_URL=... npm run importar-quadrante -- <slug> quadrante.db --simular
+
+Se for importar as pré-fichas, faça isso antes: servos são ligados às fichas por nome e telefone. A importação traz
+pessoas, setores, edições, servos, formações, pagamentos, Cerco e líderes de tribo. **Não traz** fichas de
+neocampistas, logins, geladeira, evangelização, fotos nem inscrições de servos. No fim, confira os avisos.
+
 ## Regras de isolamento
 
 - Todo dado de acampamento tem `acampamento_id` e RLS; a aplicação conecta como `acamp_app`, sem poder ignorar o RLS.

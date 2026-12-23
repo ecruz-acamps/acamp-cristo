@@ -10,7 +10,8 @@
     "migrar": "node scripts/migrar.mjs",
     "criar-acampamento": "node scripts/criar-acampamento.mjs",
     "importar-prefichas": "node scripts/importar-prefichas.mjs",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "importar-quadrante": "node scripts/importar-quadrante.mjs"
   },
   "dependencies": {
     "next": "^16.5.3",

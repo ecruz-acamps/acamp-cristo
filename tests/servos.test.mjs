@@ -77,6 +77,14 @@ test("cerco: link certo, vagas e fechado", async () => {
   assert.deepEqual(Object.keys(d.servos[0]).sort(), ["hora", "id", "nome", "setor"]);
   await assert.rejects(como(coord, (tx) => tx`update app.servo set cerco_hora = 5 where id = ${ids.meu.servo}`), /não altera/);
 });
+test("pessoa bloqueada não entra como servo", async () => {
+  const [p] = await dono`insert into app.pessoa (acampamento_id, nome, bloqueada_em) values (${camp}, 'Bloq', now()) returning id`;
+  const [adm] = await dono`select id from app.perfil where acampamento_id = ${camp} limit 1`;
+  await dono`update app.perfil set permissoes = '{*}' where id = ${adm.id}`;
+  await assert.rejects(como(coord, (tx) => tx`insert into app.servo (acampamento_id, edicao_id, pessoa_id, setor_id)
+    values (${camp}, ${ed}, ${p.id}, ${ids.eu.setor})`), /bloqueada/);
+  await dono`update app.perfil set permissoes = '{quadrante.setor}' where id = ${adm.id}`;
+});
 test("perde o acesso quando a edição encerra", async () => {
   await dono`update app.edicao set encerrada_em = now() where id = ${ed}`;
   assert.deepEqual(await nomes(), ["Coord"]);

@@ -26,7 +26,7 @@ export default async function Quadrante({ params, searchParams }: {
         from app.servo s join app.pessoa p on p.id = s.pessoa_id where s.edicao_id = ${id}
         order by array_position(array['COORDENADOR','AUXILIAR','APOIO','INTEGRANTE'], s.funcao), p.nome`,
       pessoas: podeEditar ? await tx`select p.id::text, p.nome from app.pessoa p
-          where not exists (select 1 from app.servo s where s.pessoa_id = p.id and s.edicao_id = ${id})
+          where p.bloqueada_em is null and not exists (select 1 from app.servo s where s.pessoa_id = p.id and s.edicao_id = ${id})
         union all select 'f:' || f.id, f.nome_completo || ' (ex-campista)' from app.pre_ficha f
           where f.status = 'participou' and not exists (select 1 from app.pessoa p where p.pre_ficha_id = f.id)
         order by 2` : [],
