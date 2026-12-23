@@ -23,6 +23,9 @@ const como = (tenant, fn) => app.begin(async (tx) => {
 before(async () => {
   A = await criar("a"); B = await criar("b");
   [{ id: conta }] = await dono`select app.conta_obter_ou_criar(${sufixo + "@teste.local"}, 'h1') as id`;
+  const [eu] = await dono`insert into app.pessoa (acampamento_id, conta_id, nome) values (${A.id}, ${conta}, 'Pessoa a') returning id`;
+  const [adm] = await dono`insert into app.perfil (acampamento_id, nome, permissoes) values (${A.id}, 'adm', '{*}') returning id`;
+  await dono`insert into app.pessoa_perfil values (${A.id}, ${eu.id}, ${adm.id})`;
 });
 after(async () => { await dono.end(); await app.end(); });
 
@@ -31,7 +34,7 @@ test("sem contexto não se vê nada", async () => {
 });
 test("um acampamento não vê o outro", async () => {
   const r = await como(A.id, (tx) => tx`select nome from app.pessoa`);
-  assert.deepEqual(r.map((x) => x.nome), ["Pessoa a"]);
+  assert.deepEqual(r.map((x) => x.nome), ["Pessoa a", "Pessoa a"]);
 });
 test("não altera nem apaga dado de outro", async () => {
   assert.equal((await como(A.id, (tx) => tx`update app.pessoa set nome = 'x' where id = ${B.pessoa}`)).count, 0);

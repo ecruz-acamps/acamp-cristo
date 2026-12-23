@@ -1,0 +1,54 @@
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import postgres from "postgres";
+
+const dono = postgres(process.env.DATABASE_ADMIN_URL, { max: 1, onnotice: () => {} });
+const app = postgres(process.env.DATABASE_URL, { max: 1 });
+const s = "s" + Date.now().toString(36);
+let camp, ed, coord, ids = {};
+const como = (conta, fn) => app.begin(async (tx) => {
+  await tx`select set_config('app.acampamento_id', ${camp}, true), set_config('app.conta_id', ${conta}, true)`;
+  return fn(tx);
+});
+
+before(async () => {
+  [{ id: camp }] = await dono`insert into app.acampamento (slug, nome) values (${s}, 's') returning id`;
+  [{ id: ed }] = await dono`insert into app.edicao (acampamento_id, modalidade, numero) values (${camp}, 'juvenil', 1) returning id`;
+  [{ id: coord }] = await dono`select app.conta_obter_ou_criar(${s + "@t.local"}, 'h') as id`;
+  const setores = await dono`select id from app.setor where acampamento_id = ${camp} order by ordem limit 2`;
+  for (const [chave, nome, setor, funcao, conta] of [["eu", "Coord", 0, "COORDENADOR", coord], ["meu", "Do Meu", 0, "INTEGRANTE", null], ["outro", "De Outro", 1, "INTEGRANTE", null]]) {
+    const [p] = await dono`insert into app.pessoa (acampamento_id, conta_id, nome) values (${camp}, ${conta}, ${nome}) returning id`;
+    const [sv] = await dono`insert into app.servo (acampamento_id, edicao_id, pessoa_id, setor_id, funcao)
+      values (${camp}, ${ed}, ${p.id}, ${setores[setor].id}, ${funcao}) returning id`;
+    ids[chave] = { servo: sv.id, pessoa: p.id, setor: setores[setor].id };
+    if (conta) {
+      const [f] = await dono`insert into app.perfil (acampamento_id, nome, permissoes) values (${camp}, 'c', '{quadrante.setor}') returning id`;
+      await dono`insert into app.pessoa_perfil values (${camp}, ${p.id}, ${f.id})`;
+    }
+  }
+});
+after(async () => { await dono.end(); await app.end(); });
+
+const nomes = () => como(coord, async (tx) => (await tx`select nome from app.pessoa order by nome`).map((r) => r.nome));
+
+test("coordenador vê só o próprio setor", async () => {
+  assert.deepEqual(await nomes(), ["Coord", "Do Meu"]);
+  assert.equal((await como(coord, (tx) => tx`select * from app.servo`)).length, 2);
+});
+test("marca e define camiseta só no próprio setor", async () => {
+  const marcar = (x) => como(coord, (tx) => tx`update app.servo set confirmado = true where id = ${ids[x].servo}`);
+  assert.equal((await marcar("meu")).count, 1);
+  assert.equal((await marcar("outro")).count, 0);
+  const cam = async (x) => (await como(coord, (tx) => tx`select app.definir_camiseta(${ids[x].servo}, ${ed}, 'G') as ok`))[0].ok;
+  assert.equal(await cam("meu"), true);
+  assert.equal(await cam("outro"), false);
+});
+test("não muda função, não inclui nem apaga", async () => {
+  await assert.rejects(como(coord, (tx) => tx`update app.servo set funcao = 'COORDENADOR' where id = ${ids.meu.servo}`), /não altera/);
+  assert.equal((await como(coord, (tx) => tx`delete from app.servo where id = ${ids.meu.servo}`)).count, 0);
+});
+test("perde o acesso quando a edição encerra", async () => {
+  await dono`update app.edicao set encerrada_em = now() where id = ${ed}`;
+  assert.deepEqual(await nomes(), ["Coord"]);
+  assert.equal((await como(coord, (tx) => tx`select * from app.servo`)).length, 0);
+});

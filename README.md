@@ -48,6 +48,14 @@ Vêm: núcleos e suas áreas, edições, tribos, fichas, data e ordem da fila, s
 **Não** vêm: contas de participantes e da equipe, preferências, fotos e certidões.
 Na virada: pare o formulário antigo, importe e só então divulgue o novo.
 
+## Quadrante
+
+- **Servos e setores:** por edição; respostas (sim, não, desistiu) e camiseta.
+- **Coordenador de setor:** dê o perfil ligando o login à pessoa já cadastrada. Ele vê o setor onde é coordenador ou
+  auxiliar em edição aberta.
+- **Falta:** formações, pagamentos, cerco, sorteio de tribos, geladeira e demais bloqueios, inscrição pública de servos,
+  evangelização, exportação e importação do Quadrante antigo.
+
 ## Regras de isolamento
 
 - Todo dado de acampamento tem `acampamento_id` e RLS; a aplicação conecta como `acamp_app`, sem poder ignorar o RLS.
