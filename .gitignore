@@ -7,4 +7,4 @@ backups/
 *.db-*
 *.dump
 *.sql.gz
-atualizacao/
+/atualizacao/
