@@ -8,3 +8,4 @@ td, th { text-align: left; padding: .5rem; border-bottom: 1px solid #8884; }
 label { display: grid; gap: .3rem; } textarea { font: inherit; padding: .6rem; }
 label.termo { grid-template-columns: auto 1fr; align-items: start; }
 .isca { position: absolute; left: -9999px; }
+.cor { display: inline-block; width: .8rem; height: .8rem; border-radius: 50%; border: 1px solid #8888; }

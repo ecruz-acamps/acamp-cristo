@@ -13,7 +13,7 @@ if (!slug || !ORIGEM_DATABASE_URL || !DATABASE_ADMIN_URL || (opcao && opcao !== 
 const origem = postgres(ORIGEM_DATABASE_URL, { max: 1 });
 const destino = postgres(DATABASE_ADMIN_URL, { max: 1 });
 const SIMULACAO = Symbol("simulacao");
-const resumo = { fichas: 0, jaImportadas: 0, historico: 0, nucleos: 0 };
+const resumo = { fichas: 0, jaImportadas: 0, historico: 0, nucleos: 0, edicoes: 0, participacoes: 0 };
 // colunas que viram campos próprios, ou que não devem ser copiadas
 const FORA = new Set(["id","created_at","entrada_fila_em","status","modalidade","nome_completo","data_nascimento","telefone","email",
   "cidade","uf","recusas_seguidas","termos_aceitos","ip_origem","participante_id","atualizado_em","atualizado_por","cidade_chave","bairro_chave"]);
@@ -76,6 +76,28 @@ try {
       await para`insert into app.pre_ficha_historico (acampamento_id, pre_ficha_id, em, tipo, texto, autor)
         values (${camp.id}, ${id}, ${h.em}::text::timestamptz, ${h.tipo}, ${[mudanca, h.observacao].filter(Boolean).join(": ") || null}, ${h.autor})`;
       resumo.historico++;
+    }
+
+    // edições antigas entram encerradas se já terminaram; as demais ficam abertas
+    for (const e of await de`select id, numero, modalidade, data_inicio::text as inicio, data_fim::text as fim,
+        coalesce(data_fim, data_inicio) < current_date as passou from acampamentos order by numero`) {
+      const [n] = await para`insert into app.edicao (acampamento_id, modalidade, numero, data_inicio, data_fim, encerrada_em)
+        values (${camp.id}, ${e.modalidade}, ${e.numero}, ${e.inicio}::text::date, ${e.fim}::text::date, ${e.passou === false ? null : new Date()})
+        on conflict (acampamento_id, modalidade, numero) do nothing returning id`;
+      if (!n) continue;
+      resumo.edicoes++;
+      for (const p of await de`select pre_ficha_id, tribo from participacoes where acampamento_id = ${e.id}`) {
+        let tribo = null;
+        if (p.tribo?.trim()) {
+          const nome = p.tribo.trim();
+          [tribo] = await para`select id from app.tribo where acampamento_id = ${camp.id} and lower(nome) = lower(${nome})`;
+          tribo ??= (await para`insert into app.tribo (acampamento_id, nome, cor) values (${camp.id}, ${nome}, '#888888') returning id`)[0];
+        }
+        const r = await para`insert into app.participacao (acampamento_id, edicao_id, pre_ficha_id, tribo_id)
+          select ${camp.id}, ${n.id}, f.id, ${tribo?.id ?? null} from app.pre_ficha f
+          where f.acampamento_id = ${camp.id} and f.origem_id = ${p.pre_ficha_id} on conflict do nothing`;
+        resumo.participacoes += r.count;
+      }
     }
 
     // conferência: a ordem das fichas importadas tem de ser a mesma nas duas filas

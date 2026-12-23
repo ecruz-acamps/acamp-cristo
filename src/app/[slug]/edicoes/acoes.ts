@@ -1,0 +1,35 @@
+"use server";
+import { redirect } from "next/navigation";
+import { exigirAcesso } from "@/lib/auth";
+import { noContexto } from "@/lib/db";
+import { definirTribo, encerrar, incluir, retirar } from "@/lib/edicoes.mjs";
+
+export async function criar(slug: string, dados: FormData) {
+  const { contaId, acampamento } = await exigirAcesso(slug, "prefichas.editar");
+  const t = (k: string) => String(dados.get(k) ?? "");
+  let ok = true;
+  try {
+    await noContexto(contaId, acampamento.id, (tx) => tx`insert into app.edicao (acampamento_id, modalidade, numero, data_inicio, data_fim)
+      values (${acampamento.id}, ${t("modalidade")}, ${Number(t("numero"))}, ${t("inicio") || null}, ${t("fim") || null})`);
+  } catch { ok = false; }
+  redirect(`/${slug}/edicoes${ok ? "" : "?erro=1"}`);
+}
+
+export async function acao(slug: string, edicaoId: string, dados: FormData) {
+  const { contaId, acampamento } = await exigirAcesso(slug, "prefichas.editar");
+  const tipo = String(dados.get("acao")), ficha = String(dados.get("ficha") ?? ""), a = acampamento.id;
+  let ok = false;
+  try {
+    ok = await noContexto(contaId, a, async (tx) => {
+      let feito = false;
+      if (tipo === "incluir") feito = await incluir(tx, a, edicaoId, ficha);
+      else if (tipo === "retirar") feito = await retirar(tx, a, edicaoId, ficha);
+      else if (tipo === "tribo") feito = await definirTribo(tx, edicaoId, ficha, String(dados.get("tribo")) || null);
+      else if (tipo === "encerrar" && dados.get("confirmo") === "on") feito = await encerrar(tx, a, edicaoId);
+      if (feito) await tx`insert into app.auditoria (acampamento_id, conta_id, acao, detalhe)
+        values (${a}, ${contaId}, ${"edicao." + tipo}, ${tx.json({ edicao: edicaoId, ficha })})`;
+      return feito;
+    });
+  } catch { ok = false; }
+  redirect(`/${slug}/edicoes/${edicaoId}${ok ? "" : "?erro=1"}`);
+}
