@@ -23,6 +23,9 @@ Os backups ficam na própria máquina e não são apagados sozinhos; copie para 
 
 A aplicação escuta em `127.0.0.1:4005`; publique pelo túnel Cloudflare.
 
+Para acessar pela rede local, rode `./instalar.sh --rede` e abra `http://IP-DO-SERVIDOR:4005`.
+O tráfego vai sem criptografia: use só em rede confiável e não abra a porta para a internet. `./instalar.sh --local` desfaz.
+
 ## Backup, restauração e senhas
 
 - **Backup automático:** o container `backup` grava um dump por dia em `backups/` e guarda 14 dias. Os arquivos são do

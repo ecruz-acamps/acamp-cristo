@@ -2,6 +2,8 @@
 # Instala ou atualiza o Acamp Cristo com Docker. Pode rodar quantas vezes precisar.
 #   ./instalar.sh            instala; se já estiver instalado, faz backup e atualiza
 #   git pull && ./instalar.sh   atualiza para a versão mais nova
+#   ./instalar.sh --rede        libera o acesso pela rede local, por HTTP (fica gravado no .env)
+#   ./instalar.sh --local       volta a aceitar só a própria máquina
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 
@@ -9,6 +11,9 @@ info() { printf '\n==> %s\n' "$*"; }
 erro() { printf '\nERRO: %s\n' "$*" >&2; exit 1; }
 perguntar() { local r; read -rp "$1" r || erro "Sem resposta."; printf '%s' "$r"; }
 senha_aleatoria() { od -An -N24 -tx1 /dev/urandom | tr -d ' \n'; }
+
+modo="${1:-}"
+case "$modo" in ""|--rede|--local) ;; *) erro "Opção desconhecida: $modo (use --rede ou --local)";; esac
 
 # ---------- Docker ----------
 SUDO=""; [ "$(id -u)" -eq 0 ] || SUDO="sudo"
@@ -37,6 +42,12 @@ for v in POSTGRES_PASSWORD APP_DB_PASSWORD; do
 done
 
 (umask 077; mkdir -p backups)
+
+# ---------- Acesso pela rede ----------
+definir() { if grep -q "^$1=" .env; then sed -i "s|^$1=.*|$1=$2|" .env; else printf '\n%s=%s\n' "$1" "$2" >> .env; fi; }
+# sem HTTPS o navegador só guarda o login se o cookie não for "secure"
+if [ "$modo" = "--rede" ]; then definir APP_BIND 0.0.0.0; definir COOKIE_INSEGURO 1; fi
+if [ "$modo" = "--local" ]; then definir APP_BIND 127.0.0.1; definir COOKIE_INSEGURO 0; fi
 
 # ---------- Backup antes de atualizar ----------
 if [ -n "$volume" ]; then
@@ -91,5 +102,11 @@ if [ "$total" = "0" ]; then
 fi
 
 info "Pronto: http://127.0.0.1:4005"
-echo "Publique pelo túnel Cloudflare apontando para http://localhost:4005."
+if grep -q '^APP_BIND=0\.0\.0\.0' .env; then
+  ip=$(hostname -I 2>/dev/null | awk '{print $1}') || ip=""
+  echo "Na rede: http://${ip:-IP-DO-SERVIDOR}:4005 (sem criptografia: use só em rede confiável)."
+else
+  echo "Para acessar pela rede local: ./instalar.sh --rede"
+fi
+echo "Na internet, publique pelo túnel Cloudflare apontando para http://localhost:4005."
 echo "Guarde o arquivo .env em lugar seguro: sem ele o banco não abre."
