@@ -5,6 +5,8 @@ import { exigirAcesso } from "@/lib/auth";
 import { noContexto } from "@/lib/db";
 import { ROTULOS, formatarSenha } from "@/lib/ficha-online.mjs";
 import { acao } from "../../acoes";
+import { acaoComprovante } from "../../../comprovantes/acoes";
+import { numeroWhatsapp } from "@/lib/whatsapp-regras.mjs";
 import { Imprimir } from "../../imprimir";
 
 const data = (s: string) => s.split("-").reverse().join("/");
@@ -20,6 +22,8 @@ export default async function Ficha({ params, searchParams }: {
     const r = await tx`select f.numero, f.contra_senha, f.status, f.dados, f.termos_aceitos, f.enviada_em, f.aprovada_em, f.motivo_devolucao,
         n.nome as nucleo, e.numero as edicao_numero, e.encerrada_em, m.rotulo,
         exists (select 1 from app.ficha_selfie s where s.ficha_id = f.id) as selfie,
+        f.pago_conferido_em is not null as conferido,
+        array(select c.id::text from app.comprovante c where c.ficha_id = f.id order by c.recebido_em) as comprovantes,
         exists (select 1 from app.participacao p where p.edicao_id = f.edicao_id and p.pre_ficha_id = f.pre_ficha_id) as na_edicao
       from app.ficha_online f join app.nucleo n on n.id = f.nucleo_id join app.edicao e on e.id = f.edicao_id
       join app.modalidade m on m.valor = e.modalidade where f.id = ${id} and f.edicao_id = ${edicao}`;
@@ -58,6 +62,13 @@ export default async function Ficha({ params, searchParams }: {
         {(f.termos_aceitos as string[]).map((t, i) => <p key={i} className="text-xs text-[var(--ink-soft)] mb-2">{t}</p>)}
         <p className="text-xs text-[var(--ink-soft)]/60 mb-4">Enviada em {new Date(f.enviada_em).toLocaleString("pt-BR")}{f.aprovada_em ? ` · aprovada em ${new Date(f.aprovada_em).toLocaleString("pt-BR")}` : ""}</p></>)}
       <div className="naoimprime space-y-4">
+        {d && (<div className="card p-4 flex flex-wrap items-center gap-3 text-sm">
+          <span>Pagamento: <strong>{f.conferido ? "conferido" : "não conferido"}</strong></span>
+          <form action={acaoComprovante.bind(null, slug, `${base}/${id}`)}><input type="hidden" name="acao" value={f.conferido ? "desfazer" : "conferir"} /><input type="hidden" name="ficha" value={id} />
+            <button className="qd-btn-ghost text-sm">{f.conferido ? "Desfazer" : "Marcar conferido"}</button></form>
+          {(f.comprovantes as string[]).map((c, i) => <a key={c} className="btn-link" href={`/${slug}/comprovantes/${c}`} target="_blank" rel="noopener">Comprovante {i + 1}</a>)}
+          {numeroWhatsapp(d.celular) && <a className="btn-link" href={`https://wa.me/${numeroWhatsapp(d.celular)}`} target="_blank" rel="noopener">Abrir conversa no WhatsApp</a>}
+        </div>)}
         {d && <Imprimir texto="Imprimir ou salvar em PDF" classe="qd-btn-ghost text-sm" />}
         {!f.encerrada_em && (<>
           {f.status === "ENVIADA" && (<div className="card p-4 space-y-3">

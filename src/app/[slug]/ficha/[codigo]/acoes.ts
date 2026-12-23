@@ -1,5 +1,7 @@
 "use server";
 import { headers } from "next/headers";
+import { after } from "next/server";
+import { avisar } from "@/lib/whatsapp";
 import { db } from "@/lib/db";
 import { validar, normalizarSenha, SELFIE_MAX } from "@/lib/ficha-online.mjs";
 
@@ -36,9 +38,19 @@ export async function enviar(slug: string, codigo: string, dados: FormData): Pro
     else erros.selfie = "Não consegui ler a foto. Tire outra.";
   }
   if (Object.keys(erros).length) return { erro: "Confira os campos marcados.", erros };
+  const chave = [slug, codigo, n, normalizarSenha(entrada.senha)] as const;
+  const [{ antes }] = await db()`select app.ficha_abrir(${chave[0]}, ${chave[1]}, ${chave[2]}, ${chave[3]}) as antes`;
   const [{ r }] = await db()`select app.ficha_enviar(${slug}, ${codigo}, ${n}, ${normalizarSenha(entrada.senha)},
     ${db().json(d as never)}, ${foto}) as r`;
-  if (r === "ok") return { ok: true };
+  if (r === "ok") {
+    // avisa o núcleo na primeira vez e quando volta corrigida; reenvios antes da conferência não repetem
+    if (antes?.status !== "ENVIADA") {
+      const [camp] = await db()`select * from app.publico(${slug})`;
+      const [{ id }] = await db()`select app.ficha_achar(${chave[0]}, ${chave[1]}, ${chave[2]}, ${chave[3]}) as id`;
+      after(() => avisar({ id: camp.id, nome: camp.nome, slug }, id, antes?.status === "DEVOLVIDA" ? "corrigida" : "preenchida"));
+    }
+    return { ok: true };
+  }
   if (r === "selfie") return { erro: "Envie a sua selfie.", erros: { selfie: "Envie a sua selfie." } };
   if (r === "cpf") return { erro: "Este CPF já está em outra ficha deste acampamento. Fale com o seu núcleo.", erros: { cpf: "CPF já usado." } };
   return { erro: r === "aprovada" ? "Esta ficha já foi aprovada." : "A ficha online está fechada." };

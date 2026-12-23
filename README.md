@@ -135,9 +135,13 @@ neocampistas, logins, geladeira, evangelização, fotos nem inscrições de serv
 
 ## Ainda falta
 
-Nas pré-fichas: envio automático do link de acompanhamento, casais e preferência de cônjuge, travas de separação e sorteio de tribos, cadastro de tribos, fotos, certidão, avisos (WhatsApp/push), impressão e edição de modalidades e termos.
-
-Na fundação: Troca e recuperação de senha, remoção de perfis e usuários, edição de perfis, backup.
+- Login em duas etapas.
+- Painel da plataforma para criar e administrar acampamentos.
+- Logo e cores próprias de cada acampamento.
+- Ordenação manual das missões.
+- Avisos por push e envio automático do link de acompanhamento.
+- PDF próprio da ficha online e conta do participante.
+- Modelo da mensagem do cartão (impresso ou WhatsApp).
 
 ## Testes
 
@@ -183,3 +187,12 @@ entram na sugestão automática. Equipe ou casa movida à mão é mantida nas pr
 
 - **Foto:** opcional na inscrição; a equipe envia, troca ou remove no detalhe da pré-ficha. No Quadrante aparece para quem tem o mesmo CPF; sem ela, vale a selfie da ficha online.
 - **Impressão:** botão Imprimir no detalhe da pré-ficha. O cabeçalho se ajusta em Configurações → Geral (sem logotipo).
+
+## Pix e WhatsApp
+
+Tudo em **Configurações → Pix e WhatsApp**, por acampamento.
+
+- **Pix:** cole o "copia e cola" do banco. Depois de enviar a ficha online, a pessoa vê o QR Code e o código.
+- **WhatsApp:** usa a conta da Orkesio (`suaconta.orkesio.dev`), com token e ID da inbox. Avisa a pessoa quando a ficha é aprovada ou devolvida e o núcleo quando é preenchida ou corrigida. As mensagens podem ser editadas.
+- **Comprovantes:** exige `URL_PUBLICA` com HTTPS no `.env`. Com o recebimento ligado, a foto ou o PDF enviado ao WhatsApp entra na ficha; o que não for identificado fica em **Comprovantes**, para ligar à mão. A conferência do pagamento continua sendo manual.
+- O token e o segredo do webhook ficam no banco: proteja o acesso ao servidor e às cópias dele.

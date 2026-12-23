@@ -7,6 +7,7 @@ export function itensDoMenu(permissoes) {
     ["prefichas", "Pré-fichas", tem("prefichas.ver", "prefichas.nucleo")],
     ["edicoes", "Edições e tribos", tem("prefichas.ver")],
     ["fichas-online", "Fichas online", tem("prefichas.editar", "prefichas.nucleo")],
+    ["comprovantes", "Comprovantes", tem("prefichas.editar", "prefichas.nucleo")],
     ["nucleos", "Núcleos", tem("nucleos.editar")],
     ["servos", "Quadrante", tem("quadrante.ver", "quadrante.editar", "quadrante.setor")],
     ["pessoas", "Pessoas", tem("quadrante.ver", "quadrante.editar")],

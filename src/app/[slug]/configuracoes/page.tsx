@@ -1,4 +1,5 @@
 import { TIPOS } from "@/lib/servir.mjs";
+import { PixWhatsapp, carregarPix } from "./pix";
 import Link from "next/link";
 import { contaDaSessao, exigirAcesso } from "@/lib/auth";
 import { adminDoServidor, situacao } from "@/lib/atualizacao";
@@ -7,14 +8,14 @@ import { noContexto } from "@/lib/db";
 import { acao } from "./acoes";
 
 const Tipo = ({ v }: { v: string }) => <input type="hidden" name="acao" value={v} />;
-const ABAS = [["geral", "Geral"], ["termos", "Termos"], ["perguntas", "Perguntas da inscrição"], ["modalidades", "Modalidades"], ["tribos", "Tribos"], ["setores", "Setores"], ["exportacao", "Exportação"]];
+const ABAS = [["geral", "Geral"], ["termos", "Termos"], ["perguntas", "Perguntas da inscrição"], ["modalidades", "Modalidades"], ["tribos", "Tribos"], ["setores", "Setores"], ["exportacao", "Exportação"], ["pix", "Pix e WhatsApp"]];
 const protegidos = ["LÍDERES", "EVANGELIZAÇÃO", "CONDUÇÃO/PREGADOR"];
 
 export default async function Configuracoes({ params, searchParams }: {
-  params: Promise<{ slug: string }>; searchParams: Promise<{ ok?: string; erro?: string; aba?: string }>;
+  params: Promise<{ slug: string }>; searchParams: Promise<{ ok?: string; erro?: string; aba?: string; aviso?: string; falha?: string }>;
 }) {
   const { slug } = await params;
-  const { ok, erro, aba: pedida } = await searchParams;
+  const { ok, erro, aba: pedida, aviso: avisoPix, falha } = await searchParams;
   const { contaId, acampamento } = await exigirAcesso(slug, "configuracao.gerenciar");
   const d = await noContexto(contaId, acampamento.id, async (tx) => ({
     ocultas: await tx`select id, nome from app.pessoa where ocultar_export order by nome`,
@@ -46,6 +47,8 @@ export default async function Configuracoes({ params, searchParams }: {
       </nav>
       {ok && <p role="status" className="mb-4 rounded-lg border border-green-600/40 bg-green-600/10 px-4 py-2 text-sm text-green-800">✓ Salvo.</p>}
       {erro && <p role="alert" className="card p-3 mb-4 text-sm text-[var(--signal)]">Não foi possível salvar. Confira os campos; nomes não podem repetir e o que já está em uso não pode ser apagado.</p>}
+
+      {aba === "pix" && <PixWhatsapp slug={slug} c={await noContexto(contaId, acampamento.id, carregarPix)} aviso={avisoPix} falha={falha} />}
 
       {aba === "geral" && (
         <form className="card p-4 grid gap-3 max-w-xl" action={enviar}><Tipo v="geral" />

@@ -1,0 +1,18 @@
+export function numeroWhatsapp(celular: string | null | undefined): string | null;
+export function lerEnderecoOrkesio(bruto: string): string | null;
+export function lerInboxId(bruto: string): string | null;
+export function erroDaOrkesio(status: number, corpo: unknown): string;
+export type TipoMensagem = "confirmacao" | "devolucao" | "preenchida" | "corrigida";
+export const MENSAGENS: Record<TipoMensagem, { titulo: string; campos: string[]; padrao: string }>;
+export function aplicarModelo(modelo: string, valores: Record<string, unknown>): string;
+export function modeloDe(modelos: Record<string, string> | null | undefined, tipo: TipoMensagem): string;
+export const TAMANHO_MAXIMO_COMPROVANTE: number;
+export function assinaturaValida(segredo: string | null, h: { id: string | null; timestamp: string | null; assinatura: string | null }, corpo: string, agora?: number): boolean;
+export function telefoneDoRemetente(m: { author?: { phone?: string } | null; chat_id?: string }): string | null;
+export function celularesPossiveis(telefone55: string): string[];
+export function numeroInformado(texto: string | null | undefined): number | null;
+export function ehArquivo(tipo?: string, mime?: string): boolean;
+export function escolherFicha<T extends { edicao: string; celular: string }>(c: T[], texto: string, celulares: string[]): T | null;
+export function tipoDoArquivo(b: Uint8Array): string | null;
+export function textoDoBotao(numero: string, edicao: string): string;
+export function nnn(n: number): string;

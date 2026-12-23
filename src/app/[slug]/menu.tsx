@@ -19,6 +19,7 @@ const NAV: [string, string, string, boolean, string[]][] = [
   ["escala", "Cerco de Jericó", "clock", true, QUADRANTE],
   ["fichas", "Fichas (Neocampistas)", "clipboard", true, ["prefichas.ver"]],
   ["fichas-online", "Fichas online", "inbox", false, ["prefichas.editar", "prefichas.nucleo"]],
+  ["comprovantes", "Comprovantes", "inbox", false, ["prefichas.editar", "prefichas.nucleo"]],
   ["tribos", "Tribos", "flag", true, ["prefichas.ver"]],
   ["evangelizacao", "Evangelização", "users", true, QUADRANTE],
   ["setores", "Por Setor", "layers", true, ["quadrante.ver", "quadrante.editar"]],

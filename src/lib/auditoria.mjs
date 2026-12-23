@@ -1,5 +1,5 @@
 // Nomes legíveis para as ações registradas. A chave é o prefixo antes do ponto.
-export const AREAS = { cerco: "Cerco de Jericó", certidao: "Certidão", config: "Configurações", edicao: "Edições", evangelizacao: "Evangelização",
+export const AREAS = { cerco: "Cerco de Jericó", comprovante: "Comprovantes", pagamento: "Pagamentos", whatsapp: "WhatsApp", certidao: "Certidão", config: "Configurações", edicao: "Edições", evangelizacao: "Evangelização",
   ficha: "Fichas", ficha_online: "Fichas online", inscricao: "Inscrição de servos", nucleo: "Núcleos", perfil: "Perfis", preficha: "Pré-fichas", servo: "Quadrante",
   sistema: "Sistema", tribos: "Tribos", usuarios: "Usuários" };
 // ações cujo nome interno não se lê bem em português

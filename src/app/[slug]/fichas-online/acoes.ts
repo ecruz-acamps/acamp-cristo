@@ -1,6 +1,8 @@
 "use server";
 import { randomInt } from "node:crypto";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { avisar } from "@/lib/whatsapp";
 import { exigirAcesso } from "@/lib/auth";
 import { noContexto } from "@/lib/db";
 import { novoCodigo } from "@/lib/link";
@@ -53,6 +55,8 @@ export async function acao(slug: string, edicaoId: string, dados: FormData) {
       return r;
     });
   } catch { /* dado inválido: mostra o aviso genérico */ }
+  if (aviso === "ok" && (t("acao") === "aprovar" || t("acao") === "devolver"))
+    after(() => avisar(acampamento, id, t("acao") === "aprovar" ? "confirmacao" : "devolucao"));
   const volta = id && t("acao") !== "excluir" ? `/${slug}/fichas-online/${edicaoId}/${id}` : `/${slug}/fichas-online/${edicaoId}`;
   redirect(`${volta}?${aviso === "ok" ? "ok=1" : "aviso=" + encodeURIComponent(aviso)}`);
 }

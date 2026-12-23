@@ -2,6 +2,7 @@
 import { useState, useTransition } from "react";
 import { abrir, enviar, type Aberta } from "./acoes";
 import { PreencherPorCep } from "../../../cep";
+import { nnn, textoDoBotao } from "./comprovante";
 import { CAMISETAS, RESPONSAVEIS, SELFIE_MAX } from "@/lib/ficha-online.mjs";
 
 // reduz a foto no aparelho: lado maior de 800 px em JPEG (também descarta localização e outros metadados)
@@ -26,7 +27,26 @@ async function comprimir(arquivo: File): Promise<Blob> {
   }
 }
 
-export function FichaPublica({ slug, codigo, termos, valor }: { slug: string; codigo: string; termos: string[]; valor: string }) {
+export type PixDaFicha = { codigo: string; chave: string; favorecido: string; qr: string; edicao: string; whatsapp: string | null };
+
+function Pix({ pix, numero }: { pix: PixDaFicha; numero: string }) {
+  const [copiado, setCopiado] = useState("");
+  const ficha = nnn(Number(numero.replace(/\D/g, "")));
+  return (
+    <div className="col" style={{ maxWidth: "32rem" }}>
+      <h3>Pagamento por Pix</h3>
+      <img src={pix.qr} alt="QR Code do Pix" width={180} height={180} />
+      <button type="button" onClick={() => navigator.clipboard.writeText(pix.codigo).then(() => setCopiado("Código copiado!"), () => setCopiado("Não deu para copiar: selecione o código abaixo."))}>Copiar código Pix</button>
+      {copiado && <p role="status">{copiado}</p>}
+      <p style={{ wordBreak: "break-all", userSelect: "all" }}><small>{pix.codigo}</small></p>
+      <p><small>Favorecido: <strong>{pix.favorecido}</strong> · chave {pix.chave}</small></p>
+      {pix.whatsapp && <p><a href={`https://wa.me/${pix.whatsapp}?text=${encodeURIComponent(textoDoBotao(ficha, pix.edicao))}`} target="_blank" rel="noopener">Enviar o comprovante pelo WhatsApp</a><br />
+        <small>Envie a mensagem que já vem escrita e, em seguida, a foto ou o PDF do comprovante.</small></p>}
+    </div>
+  );
+}
+
+export function FichaPublica({ slug, codigo, termos, valor, pix }: { slug: string; codigo: string; termos: string[]; valor: string; pix: PixDaFicha | null }) {
   const [acesso, setAcesso] = useState<{ numero: string; senha: string; ficha: Aberta } | null>(null);
   const [erro, setErro] = useState("");
   const [erros, setErros] = useState<Record<string, string>>({});
@@ -37,7 +57,8 @@ export function FichaPublica({ slug, codigo, termos, valor }: { slug: string; co
 
   if (enviada) return (<><h2>Ficha enviada!</h2>
     <p>O seu núcleo vai conferir. Enquanto ele não aprovar, dá para entrar de novo com o mesmo número e contra-senha para corrigir.</p>
-    <p>Valor da inscrição: <strong>R$ {valor}</strong>. Combine o pagamento com o seu núcleo.</p></>);
+    <p>Valor da inscrição: <strong>R$ {valor}</strong>.{!pix && " Combine o pagamento com o seu núcleo."}</p>
+    {pix && <Pix pix={pix} numero={acesso!.numero} />}</>);
 
   if (!acesso) return (
     <form className="col" onSubmit={(e) => {
