@@ -37,6 +37,7 @@ const NAV: [string, string, string, boolean, string[]][] = [
   ["pessoas", "Pessoas", "user", false, QUADRANTE],
   ["relatorios", "Relatórios", "chart", false, QUADRANTE],
   ["usuarios", "Usuários", "shield", false, ["usuarios.gerenciar"]],
+  ["auditoria", "Auditoria", "shield", false, ["*"]],
   ["configuracoes", "Configurações", "settings", false, ["configuracao.gerenciar"]],
 ];
 

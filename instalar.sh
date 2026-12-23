@@ -81,7 +81,7 @@ if [ "$total" = "0" ]; then
     info "Criar o primeiro acampamento"
     while :; do
       slug=$(perguntar 'Endereço curto (letras minúsculas, números e hífen; ex.: sao-padre-pio): ')
-      [[ "$slug" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ && ! "$slug" =~ ^(login|sair|api)$ ]] && break
+      [[ "$slug" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ && ! "$slug" =~ ^(login|sair|api|conta|esqueci|redefinir)$ ]] && break
       echo "Endereço inválido."
     done
     nome=$(perguntar 'Nome do acampamento: ')

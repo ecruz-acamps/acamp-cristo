@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { entrar } from "@/lib/auth";
@@ -37,6 +38,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
         </div>
         {erro && <p className="text-signal text-sm">Não foi possível entrar. Confira os dados ou aguarde 15 minutos.</p>}
         <button className="btn-primary w-full py-2.5">Entrar</button>
+        <p className="text-center"><Link href="/esqueci" className="btn-link text-sm">Esqueci minha senha</Link></p>
       </form>
     </main>
   );

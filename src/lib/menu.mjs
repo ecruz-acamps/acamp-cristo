@@ -13,5 +13,6 @@ export function itensDoMenu(permissoes) {
     ["relatorios", "Relatórios", tem("quadrante.ver", "quadrante.editar")],
     ["configuracoes", "Configurações", tem("configuracao.gerenciar")],
     ["usuarios", "Usuários", tem("usuarios.gerenciar")],
+    ["auditoria", "Auditoria", tem("*")],
   ].filter((i) => i[2]).map(([rota, texto]) => [rota, texto]);
 }

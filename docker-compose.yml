@@ -26,6 +26,12 @@ services:
       COOKIE_INSEGURO: ${COOKIE_INSEGURO:-0}
       ADMIN_PLATAFORMA: ${ADMIN_PLATAFORMA:-}
       ATUALIZACAO_DIR: /app/atualizacao
+      URL_PUBLICA: ${URL_PUBLICA:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_SENHA: ${SMTP_SENHA:-}
+      SMTP_DE: ${SMTP_DE:-}
     volumes:
       # a aplicação só cria pedidos; o que o servidor responde é somente leitura
       - ./atualizacao/pedido:/app/atualizacao/pedido

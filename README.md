@@ -173,3 +173,8 @@ entram na sugestão automática. Equipe ou casa movida à mão é mantida nas pr
 - A pré-ficha pede CPF. Na modalidade **Casais** pede também o CPF do cônjuge e a certidão. Em Configurações → Geral se escolhe se o cônjuge precisa já ser campista, se os dois precisam do Sênior e se a certidão é obrigatória.
 - Em um acampamento novo, sem histórico, ninguém passa pela conferência: desligue essas exigências até haver campistas cadastrados.
 - **Preferência:** quando um dos cônjuges ligados faz o acampamento, o outro ganha ★ nas edições seguintes (2 por padrão). A equipe liga os cônjuges, registra ou revoga a preferência na pré-ficha.
+
+## Senha esquecida e auditoria
+
+- **Esqueci minha senha:** preencha `URL_PUBLICA` e as variáveis `SMTP_*` no `.env` (veja `.env.example`) e rode `./instalar.sh`. No Gmail use uma senha de app. Sem isso a tela orienta a falar com o administrador.
+- **Auditoria:** menu Auditoria, só para o administrador geral.
