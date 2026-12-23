@@ -13,6 +13,7 @@ const QUADRANTE = ["quadrante.ver", "quadrante.editar"];
 const NAV: [string, string, string, boolean, string[]][] = [
   ["", "Início", "home", false, []],
   ["servos", "Quadrante de Servos", "users", true, [...QUADRANTE, "quadrante.setor"]],
+  ["meu-setor", "Meu setor", "users", true, ["quadrante.setor"]],
   ["inscricoes", "Inscrição de servos", "clipboard", true, QUADRANTE],
   ["formacao", "Formação", "book", true, QUADRANTE],
   ["escala", "Cerco de Jericó", "clock", true, QUADRANTE],
@@ -24,6 +25,9 @@ const NAV: [string, string, string, boolean, string[]][] = [
   ["cidades", "Por Cidade", "pin", true, ["quadrante.ver", "quadrante.editar"]],
   ["camisetas", "Camisetas", "users", true, ["quadrante.ver", "quadrante.editar"]],
   ["financeiro", "Financeiro", "chart", true, ["quadrante.ver", "quadrante.editar"]],
+  ["registros", "Não / Desistências", "ban", true, ["quadrante.ver", "quadrante.editar"]],
+  ["camisetas-neocampistas", "Camisetas neocampistas", "shirt", true, ["prefichas.ver"]],
+  ["relatorio-coordenacao", "Coordenação", "crown", false, ["*"]],
   ["cruzamentos", "Cruzamentos", "users", false, ["prefichas.ver"]],
   ["geladeira", "Geladeira", "shield", false, ["*"]],
   ["estatisticas", "Estatísticas", "chart", false, ["*"]],

@@ -56,7 +56,7 @@ export default async function Triagem({ params, searchParams }: {
     <div data-tela className="max-w-4xl">
       <div className="flex items-center justify-between gap-3 mb-4">
         <h1 className="page-title">Inscrição de servos</h1>
-        <Link href={`/${slug}/servos/${edicao}`} className="btn-link px-3 py-2 text-sm">Ver quadrante</Link>
+        <span className="flex gap-2"><a href={`/${slug}/inscricoes/${edicao}/exportar`} className="qd-btn qd-btn-ghost text-sm">Exportar Excel</a><Link href={`/${slug}/servos/${edicao}`} className="btn-link px-3 py-2 text-sm">Ver quadrante</Link></span>
       </div>
       <p className="text-sm text-[var(--ink-soft)]/80 mb-4">
         {d.e.numero}º {d.e.rotulo} · {d.e.servir_aberto ? "recebendo candidaturas" : "candidaturas fechadas"} · {d.candidatos.filter((c) => !c.dados.disponivel).length} indisponíveis

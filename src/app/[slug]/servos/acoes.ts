@@ -128,6 +128,7 @@ export async function inline(slug: string, edicaoId: string, servoId: string, ca
   }
   revalidatePath(`/${slug}/servos/${edicaoId}`);
   revalidatePath(`/${slug}/formacao/${edicaoId}`);
+  revalidatePath(`/${slug}/meu-setor/${edicaoId}`);
   return {};
 }
 
@@ -175,4 +176,29 @@ export async function incluirDeReferencia(slug: string, edicaoId: string, pessoa
     const m = e instanceof Error ? e.message : "";
     return { error: m.startsWith("REGRA: ") ? m.slice(7) : "Não foi possível incluir. A pessoa já pode estar nesta edição." };
   }
+}
+
+/** Voltar ao quadrante quem disse não, ou repescar quem desistiu (em qualquer setor). */
+export async function repescar(slug: string, edicaoId: string, servoId: string, setorId: string | null): Promise<{ error?: string }> {
+  const { contaId, acampamento } = await exigirAcesso(slug, "quadrante.editar");
+  try {
+    const feito = await noContexto(contaId, acampamento.id, async (tx) => {
+      const [s] = await tx`select setor_id, funcao from app.servo where id = ${servoId} and edicao_id = ${edicaoId} and status <> 'ATIVO'`;
+      if (!s) return false;
+      const destino = setorId ?? s.setor_id;
+      const [coord] = s.funcao === "COORDENADOR" ? await tx`select 1 from app.servo where edicao_id = ${edicaoId}
+        and setor_id = ${destino} and funcao = 'COORDENADOR' and status = 'ATIVO' limit 1` : [];
+      await tx`update app.servo set status = 'ATIVO', confirmado = false, motivo = null, ordem = null, setor_id = ${destino},
+        funcao = ${coord ? "INTEGRANTE" : s.funcao} where id = ${servoId}`;
+      await tx`insert into app.auditoria (acampamento_id, conta_id, acao, detalhe)
+        values (${acampamento.id}, ${contaId}, 'servo.repescar', ${tx.json({ edicao: edicaoId, servo: servoId })})`;
+      return true;
+    });
+    if (!feito) return { error: "Não salvou." };
+  } catch (e) {
+    const m = e instanceof Error ? e.message : "";
+    return { error: m.startsWith("REGRA: ") ? m.slice(7) : "Não salvou." };
+  }
+  revalidatePath(`/${slug}/registros/${edicaoId}`);
+  return {};
 }

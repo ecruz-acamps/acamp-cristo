@@ -38,6 +38,7 @@ export default async function Escala({ params, searchParams }: {
   return (<div data-tela>
     <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
       <div><h1 className="page-title">Dashboard — Cerco de Jericó</h1><p className="page-sub">{d.e.numero}º {d.e.rotulo}</p></div>
+      <a href={`/${slug}/escala/${id}/exportar`} className="btn-link text-sm">Exportar grade 24h (Excel)</a>
       {d.e.cerco_codigo && <Link id="link-cerco" href={`/${slug}/cerco/${d.e.cerco_codigo}`} target="_blank" className="btn-link text-sm">Abrir link público</Link>}
     </div>
     {erro && <p className="mb-4 rounded-xl bg-[#f7e6e3] px-4 py-3 text-sm text-signal">Não foi possível aplicar.</p>}
