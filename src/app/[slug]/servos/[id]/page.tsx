@@ -42,7 +42,7 @@ export default async function Quadrante({ params, searchParams }: {
   return (<>
     <p><Link href={`/${slug}/servos`}>← Edições</Link></p>
     <h1>{d.e.numero}º {d.e.rotulo}</h1>
-    {(podeEditar || pode(permissoes, "quadrante.ver")) && <p><Link href={`/${slug}/formacao/${id}`}>Formações e pagamentos</Link></p>}
+    {(podeEditar || pode(permissoes, "quadrante.ver")) && <p><Link href={`/${slug}/formacao/${id}`}>Formações e pagamentos</Link> · <Link href={`/${slug}/escala/${id}`}>Cerco de Jericó</Link></p>}
     <p>{ativos.length} servos ativos · {ativos.filter((s) => s.confirmado).length} confirmados{!aberta && " · encerrada"}</p>
     <p><small>Camisetas: {CAMISETAS.map((c) => [c, ativos.filter((s) => s.camiseta === c).length] as const).filter(([, n]) => n).map(([c, n]) => `${c}: ${n}`).join(" · ") || "nenhuma informada"}</small></p>
     {erro && <p className="erro">Não foi possível aplicar. Recusa e desistência exigem o motivo; cada pessoa serve em um só setor.</p>}

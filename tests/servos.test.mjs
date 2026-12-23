@@ -63,6 +63,20 @@ test("valor do servo segue a regra do setor", () => {
     { setor: "COZINHA", funcao: "APOIO", forma: "PAGO OUTRA MISSAO" }], e);
   assert.deepEqual([r.esperado, r.arrecadado, r.pagaram, r.devem], [320, 160, 2, 1]);
 });
+test("cerco: link certo, vagas e fechado", async () => {
+  await dono`update app.edicao set cerco_codigo = ${s}, cerco_max = 1 where id = ${ed}`;
+  const inscrever = async (x, h, codigo = s) => (await app`select app.cerco_inscrever(${s}, ${codigo}, ${ids[x].servo}, ${h}) as r`)[0].r;
+  assert.equal(await inscrever("meu", 3), "fechado");
+  await dono`update app.edicao set cerco_aberto = true where id = ${ed}`;
+  assert.equal(await inscrever("meu", 3, "errado"), "fechado");
+  assert.equal(await inscrever("meu", 3), "ok");
+  assert.equal(await inscrever("meu", 3), "ok");
+  assert.equal(await inscrever("outro", 3), "lotado");
+  assert.equal(await inscrever("outro", 24), "invalido");
+  const [{ d }] = await app`select app.cerco_ver(${s}, ${s}) as d`;
+  assert.deepEqual(Object.keys(d.servos[0]).sort(), ["hora", "id", "nome", "setor"]);
+  await assert.rejects(como(coord, (tx) => tx`update app.servo set cerco_hora = 5 where id = ${ids.meu.servo}`), /não altera/);
+});
 test("perde o acesso quando a edição encerra", async () => {
   await dono`update app.edicao set encerrada_em = now() where id = ${ed}`;
   assert.deepEqual(await nomes(), ["Coord"]);
