@@ -17,7 +17,7 @@ async function acao(dados: FormData) {
 export default async function Conta({ searchParams }: { searchParams: Promise<{ r?: string }> }) {
   const { r } = await searchParams;
   const { email, trocar } = await contaDaSessao();
-  return (<main>
+  return (<main className="inicio">
     {!trocar && <p><Link href="/">← Acampamentos</Link></p>}
     <h1>Minha senha</h1>
     <p>{email}</p>
