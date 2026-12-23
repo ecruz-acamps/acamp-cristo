@@ -150,7 +150,7 @@ export default async function Triagem({ params, searchParams }: {
                 </details>
               )}
 
-              {editar && aberta && pendente && !impedido && c.dados.disponivel && (
+              {admin && aberta && pendente && !impedido && c.dados.disponivel && (
                 <details className="text-sm">
                   <summary className="btn-primary inline-block cursor-pointer list-none px-3 py-1.5">Aprovar</summary>
                   <form action={botao} className="mt-2 rounded border border-[var(--line)] p-3 space-y-3">

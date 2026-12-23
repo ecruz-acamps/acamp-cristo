@@ -52,7 +52,7 @@ export default async function Quadrante({ params, searchParams }: {
         join app.edicao x on x.id = o.edicao_id and x.encerrada_em is null join app.modalidade m on m.valor = x.modalidade
         where s.edicao_id = ${id} and s.status = 'ATIVO' and (s.funcao = 'COORDENADOR' or t.nome = 'COORDENADORES DA MISSÃO')
         group by p.nome order by p.nome`,
-      pessoas: podeEditar ? await tx`select p.id::text, p.nome || coalesce(' (' || q.vezes || 'x seguidas em ' || q.setor || ')', '') as nome from app.pessoa p
+      pessoas: pode(permissoes, "*") ? await tx`select p.id::text, p.nome || coalesce(' (' || q.vezes || 'x seguidas em ' || q.setor || ')', '') as nome from app.pessoa p
           left join (select x.pessoa_id, x.vezes, t.nome as setor from app.setor_seguido() x join app.setor t on t.id = x.setor_id where x.vezes >= 2) q on q.pessoa_id = p.id
           where p.bloqueada_em is null and not exists (select 1 from app.servo s where s.pessoa_id = p.id and s.edicao_id = ${id})
         union all select 'f:' || f.id, f.nome_completo || ' (ex-campista)' from app.pre_ficha f
@@ -62,6 +62,7 @@ export default async function Quadrante({ params, searchParams }: {
   });
   if (!d) notFound();
   const aberta = !d.e.encerrada_em, editar = podeEditar && aberta;
+  const cadastrar = aberta && pode(permissoes, "*"); // incluir servos é só do administrador geral
   const marcar = aberta && (podeEditar || pode(permissoes, "quadrante.setor"));
   const enviar = acao.bind(null, slug, id);
   const q = String(busca.q ?? "").trim().slice(0, 100), filtro = busca.setor ?? "";
@@ -80,7 +81,7 @@ export default async function Quadrante({ params, searchParams }: {
       <div className="flex flex-wrap gap-2">
         {(podeEditar || pode(permissoes, "quadrante.ver")) && <a href={`/${slug}/servos/${id}/exportar`} className="qd-btn qd-btn-ghost px-4 py-2.5"><Icon name="download" className="h-4 w-4" />Excel</a>}
         {editar && !d.ref && d.edicoes.length > 0 && <Link href={`/${slug}/servos/${id}?ref=${d.edicoes[0].id}`} className="qd-btn qd-btn-ghost px-4 py-2.5"><Icon name="compare" className="h-4 w-4" />Comparar edições</Link>}
-        <Link href={`/${slug}/pessoas`} className="qd-btn qd-btn-cta px-4 py-2.5"><Icon name="plus" className="h-4 w-4" />Novo servo</Link>
+        {pode(permissoes, "*") && <Link href={`/${slug}/pessoas`} className="qd-btn qd-btn-cta px-4 py-2.5"><Icon name="plus" className="h-4 w-4" />Novo servo</Link>}
       </div>
     </div>
     <div className="qd-surface mb-6 flex flex-wrap items-center justify-between gap-4 p-3 sm:p-4">
@@ -118,7 +119,7 @@ export default async function Quadrante({ params, searchParams }: {
       const todos = ativos.filter((s) => s.setor_id === setor.id).sort(compararServos);
       const lista = todos.filter((s) => !q || chave(s.nome).includes(chave(q)));
       if (q && !lista.length) return null;
-      const incluir = editar && <Adicionar setor={setor.nome} setorId={setor.id} enviar={enviar} pessoas={pessoas} />;
+      const incluir = cadastrar && <Adicionar setor={setor.nome} setorId={setor.id} enviar={enviar} pessoas={pessoas} />;
       return (<Destino key={setor.id} slug={slug} edicao={id} setor={setor.id} ativo={editar}><SetorCard key={`${setor.id}-${!!(filtro || q)}`} titulo={setor.nome} quantidade={lista.length} iniciarAberto={!!(filtro || q)} acao={incluir}>
         {!lista.length ? (
           <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
@@ -168,7 +169,7 @@ export default async function Quadrante({ params, searchParams }: {
       <ul className="mt-2 space-y-1 text-sm">{fora.map((s) => <li key={s.id} className="flex flex-wrap items-center gap-2"><span>{s.nome} · {s.status === "RECUSOU" ? "disse não" : "desistiu"}{s.motivo ? `: ${s.motivo}` : ""}</span>
         {marcar && <Respostas onde={{ slug, edicao: id, servo: s.id }} confirmado={false} nome={s.nome} editar={editar} />}</li>)}</ul></div>)}
     </div>
-    {comparando && <PainelReferencia slug={slug} edicao={id} atual={d.ref!} edicoes={d.edicoes.map((x) => ({ id: x.id, nome: x.nome }))}
+    {comparando && <PainelReferencia incluir={cadastrar} slug={slug} edicao={id} atual={d.ref!} edicoes={d.edicoes.map((x) => ({ id: x.id, nome: x.nome }))}
       servos={[...d.referencia] as unknown as Referencia[]} presentes={d.servos.map((s) => s.pessoa_id)} />}
     </div>
   </div>);

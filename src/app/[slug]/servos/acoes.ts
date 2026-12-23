@@ -25,7 +25,7 @@ export async function acao(slug: string, edicaoId: string, dados: FormData) {
       if (autorizou.length >= 3) await tx`insert into app.liberacao (acampamento_id, edicao_id, pessoa_id, autorizado_por)
         select ${a}, ${edicaoId}, p.id, ${autorizou} from app.pessoa p
         where p.id::text = ${t("pessoa")} or p.id in (select pessoa_id from app.servo where id::text = ${id}) on conflict do nothing`;
-      if (tipo === "incluir" && editar) {
+      if (tipo === "incluir" && pode(permissoes, "*")) {
         let pessoa = t("pessoa");
         if (pessoa.startsWith("f:")) { // ex-campista ainda sem cadastro de pessoa
           const [p] = await tx`insert into app.pessoa (acampamento_id, nome, celular, cidade, sexo, pre_ficha_id)
@@ -36,10 +36,9 @@ export async function acao(slug: string, edicaoId: string, dados: FormData) {
           // cadastro novo com nome já existente escaparia da geladeira e do bloqueio
           const [igual] = await tx`select 1 from app.pessoa where app.chave_local(nome) = app.chave_local(${t("nome")}) limit 1`;
           if (igual) throw new Error("REGRA: Já existe alguém com esse nome. Escolha na lista; se for outra pessoa, cadastre em Pessoas.");
-          // pessoa nova direto no quadrante: só padre e pregador (os demais vêm das fichas, da inscrição ou de Pessoas)
+          // quem é cadastrado direto como padre ou pregador fica restrito a esses setores
           const [destino] = await tx`select nome from app.setor where id = ${t("setor")}`;
           const padre = ["DIRETOR ESPIRITUAL", "CONDUÇÃO/PREGADOR"].includes(destino?.nome);
-          if (!padre && !pode(permissoes, "*")) throw new Error("REGRA: Nome novo só para padre (DIRETOR ESPIRITUAL) e pregador (CONDUÇÃO/PREGADOR). Os demais entram escolhendo quem já está cadastrado ou pela inscrição de servos.");
           const [p] = await tx`insert into app.pessoa (acampamento_id, nome, somente_padre) values (${a}, ${t("nome")}, ${padre}) returning id`;
           pessoa = p.id;
         }
@@ -162,7 +161,7 @@ export async function mover(slug: string, edicaoId: string, servoId: string, set
 
 /** Incluir a partir da edição de referência. As regras do banco (geladeira, liderança etc.) continuam valendo. */
 export async function incluirDeReferencia(slug: string, edicaoId: string, pessoaId: string, setorId: string): Promise<{ error?: string; aviso?: string }> {
-  const { contaId, acampamento } = await exigirAcesso(slug, "quadrante.editar");
+  const { contaId, acampamento } = await exigirAcesso(slug, "*");
   try {
     const nome = await noContexto(contaId, acampamento.id, async (tx) => {
       const [p] = await tx`select nome, bloqueada_em from app.pessoa where id = ${pessoaId}`;

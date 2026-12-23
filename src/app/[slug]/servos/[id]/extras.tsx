@@ -102,8 +102,8 @@ export function Chamar({ nome, missao, setor }: { nome: string; missao: string; 
 
 export type Referencia = { id: string; pessoa_id: string; nome: string; setor_id: string; setor: string; funcao: string; status: string; motivo: string | null };
 
-export function PainelReferencia({ edicoes, atual, servos, presentes, slug, edicao }: {
-  edicoes: { id: string; nome: string }[]; atual: string; servos: Referencia[]; presentes: string[]; slug: string; edicao: string;
+export function PainelReferencia({ edicoes, atual, servos, presentes, slug, edicao, incluir }: {
+  incluir: boolean; edicoes: { id: string; nome: string }[]; atual: string; servos: Referencia[]; presentes: string[]; slug: string; edicao: string;
 }) {
   const router = useRouter(), caminho = usePathname();
   const [busca, setBusca] = useState(""), [setor, setSetor] = useState(""), [status, setStatus] = useState("");
@@ -125,18 +125,18 @@ export function PainelReferencia({ edicoes, atual, servos, presentes, slug, edic
           <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Situação" className="qd-field min-w-0 flex-1">
             <option value="">Todos</option><option value="ATIVO">Ativos</option><option value="DESISTIU">Desistiram</option><option value="RECUSOU">Recusaram</option></select>
         </div>
-        <p className="text-xs text-[#8a92a8]">Arraste um nome para um setor do quadrante, ou use “+”.</p>
+        {incluir && <p className="text-xs text-[#8a92a8]">Arraste um nome para um setor do quadrante, ou use “+”.</p>}
       </div>
       <ul className="min-h-0 flex-1 divide-y divide-[#eef0f5] overflow-y-auto">
         {lista.map((s) => {
           const dentro = ja.has(s.pessoa_id);
           return (
-            <li key={s.id} draggable={!dentro} onDragStart={(e) => { e.dataTransfer.setData(PESSOA, s.pessoa_id); e.dataTransfer.effectAllowed = "copy"; }}
-              className={`flex items-center gap-2 px-4 py-1.5 text-sm ${dentro ? "opacity-45" : "cursor-grab hover:bg-[#fafbfd]"}`}>
+            <li key={s.id} draggable={incluir && !dentro} onDragStart={(e) => { e.dataTransfer.setData(PESSOA, s.pessoa_id); e.dataTransfer.effectAllowed = "copy"; }}
+              className={`flex items-center gap-2 px-4 py-1.5 text-sm ${dentro ? "opacity-45" : incluir ? "cursor-grab hover:bg-[#fafbfd]" : ""}`}>
               <div className="min-w-0 flex-1"><div className="truncate">{s.nome}</div>
                 <div className="text-[0.7rem] text-[#8a92a8]">{s.setor}{s.funcao !== "INTEGRANTE" && ` · ${s.funcao.toLowerCase()}`}
                   {s.status !== "ATIVO" && <span className="text-signal"> · {s.status === "DESISTIU" ? "desistiu" : "recusou"}{s.motivo ? `: ${s.motivo}` : ""}</span>}{dentro && " · já no quadrante"}</div></div>
-              {!dentro && <button type="button" disabled={pendente} aria-label={`Adicionar ${s.nome} em ${s.setor}`} title={`Adicionar em ${s.setor}`}
+              {incluir && !dentro && <button type="button" disabled={pendente} aria-label={`Adicionar ${s.nome} em ${s.setor}`} title={`Adicionar em ${s.setor}`}
                 onClick={() => iniciar(async () => setMsg(await incluirDeReferencia(slug, edicao, s.pessoa_id, s.setor_id)))}
                 className="h-6 w-6 shrink-0 cursor-pointer rounded border border-sky leading-none text-sky hover:bg-[#eef1f8]">+</button>}
             </li>);

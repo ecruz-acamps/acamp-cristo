@@ -11,7 +11,7 @@ const como = (conta, fn) => app.begin(async (tx) => {
   return fn(tx);
 });
 const pessoa = async (nome) => (await dono`insert into app.pessoa (acampamento_id, nome) values (${camp}, ${nome}) returning id`)[0].id;
-const servir = (p, e, setor = 0, conta = sec) => como(conta, (tx) => tx`insert into app.servo (acampamento_id, edicao_id, pessoa_id, setor_id)
+const servir = (p, e, setor = 0, conta = admin) => como(conta, (tx) => tx`insert into app.servo (acampamento_id, edicao_id, pessoa_id, setor_id)
   values (${camp}, ${ed[e]}, ${p}, ${setores[setor]}) returning id`);
 const conta = async (nome, perms) => {
   const [{ id }] = await dono`select app.conta_obter_ou_criar(${s + nome + "@t.local"}, 'h') as id`;
@@ -66,4 +66,9 @@ test("conta as vezes seguidas no mesmo setor, só em edições encerradas", asyn
   assert.equal(await ver(), undefined);
   await dono`update app.edicao set encerrada_em = now() where id in (${ed[1]}, ${ed[2]})`.catch(() => {});
   assert.equal(await ver(), 2);
+});
+test("só o administrador geral inclui servos", async () => {
+  const p = await pessoa("Novo Sem Permissao");
+  await assert.rejects(servir(p, 3, 0, sec), /administrador geral/);
+  await servir(p, 3, 1);
 });

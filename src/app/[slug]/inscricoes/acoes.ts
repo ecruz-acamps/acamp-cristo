@@ -21,6 +21,7 @@ export async function acao(slug: string, edicaoId: string, dados: FormData) {
         feito = (await tx`update app.candidato set status = ${tipo === "recusar" ? "RECUSADO" : "PENDENTE"}
           where id = ${id} and edicao_id = ${edicaoId} and (status <> 'APROVADO' or servo_id is null)`).count;
       } else if (tipo === "aprovar") {
+        if (!pode(permissoes, "*")) return "Só o administrador geral pode cadastrar servos.";
         const [c] = await tx`select nome, cpf, dados from app.candidato where id = ${id} and edicao_id = ${edicaoId} and status = 'PENDENTE' for update`;
         if (!c) return "Essa inscrição já foi tratada.";
         let pessoa = t("pessoa");
