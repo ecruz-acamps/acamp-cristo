@@ -12,7 +12,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ slug: stri
     if (!e) return null;
     return { e, servos: await tx`select p.nome, p.celular, p.cidade, p.camiseta, s.funcao, s.status, s.confirmado, s.ordem, s.cerco_hora, t.nome as setor
       from app.servo s join app.pessoa p on p.id = s.pessoa_id join app.setor t on t.id = s.setor_id
-      where s.edicao_id = ${id} and s.status = 'ATIVO' order by t.ordem, t.nome` };
+      where s.edicao_id = ${id} and s.status = 'ATIVO' and not p.ocultar_export order by t.ordem, t.nome` };
   });
   if (!d) return new Response(null, { status: 404 });
   if (!d.servos.length) return new Response("Nenhum servo ativo no quadrante.", { status: 400 });

@@ -7,7 +7,7 @@ import { noContexto } from "@/lib/db";
 import { acao } from "./acoes";
 
 const Tipo = ({ v }: { v: string }) => <input type="hidden" name="acao" value={v} />;
-const ABAS = [["geral", "Geral"], ["termos", "Termos"], ["perguntas", "Perguntas da inscrição"], ["modalidades", "Modalidades"], ["tribos", "Tribos"], ["setores", "Setores"]];
+const ABAS = [["geral", "Geral"], ["termos", "Termos"], ["perguntas", "Perguntas da inscrição"], ["modalidades", "Modalidades"], ["tribos", "Tribos"], ["setores", "Setores"], ["exportacao", "Exportação"]];
 const protegidos = ["LÍDERES", "EVANGELIZAÇÃO", "CONDUÇÃO/PREGADOR"];
 
 export default async function Configuracoes({ params, searchParams }: {
@@ -17,6 +17,8 @@ export default async function Configuracoes({ params, searchParams }: {
   const { ok, erro, aba: pedida } = await searchParams;
   const { contaId, acampamento } = await exigirAcesso(slug, "configuracao.gerenciar");
   const d = await noContexto(contaId, acampamento.id, async (tx) => ({
+    ocultas: await tx`select id, nome from app.pessoa where ocultar_export order by nome`,
+    visiveis: await tx`select id, nome from app.pessoa where not ocultar_export order by nome`,
     perguntas: await tx`select id, ordem, titulo, tipo, obrigatoria, opcoes, permite_outra, ativa from app.pergunta_servir order by ativa desc, ordem, titulo`,
     camp: (await tx`select nome, termos, termos_ficha, recusas_para_fim from app.acampamento`)[0],
     modalidades: await tx`select valor, rotulo, idade_min, idade_max, ordem, ativa, sexo, regra from app.modalidade order by ordem, rotulo`,
@@ -67,6 +69,20 @@ export default async function Configuracoes({ params, searchParams }: {
           <button className={salvar}>Salvar termos da ficha</button>
         </form>
       </>)}
+
+      {aba === "exportacao" && (
+        <div className="card p-4">
+          <p className={nota}>Pessoas desta lista não aparecem nos Excels do quadrante por setor e da escala do Cerco.</p>
+          {d.ocultas.length === 0 ? <p className="text-xs mb-4">Ninguém oculto.</p> : (
+            <ul className="divide-y divide-[var(--line)] mb-4">{d.ocultas.map((p) => (
+              <li key={p.id} className="flex items-center justify-between py-2 text-sm"><span>{p.nome}</span>
+                <form action={enviar}><Tipo v="mostrar" /><input type="hidden" name="id" value={p.id} /><button className={perigo}>Voltar a exibir</button></form></li>))}</ul>)}
+          <form action={enviar} className="flex flex-wrap gap-2"><Tipo v="ocultar" />
+            <select name="id" required aria-label="Pessoa a ocultar" className="input flex-1 min-w-48"><option value="">Ocultar outra pessoa…</option>
+              {d.visiveis.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select>
+            <button className={salvar}>Ocultar</button></form>
+        </div>
+      )}
 
       {aba === "atualizacao" && <Atualizar slug={slug} inicial={await situacao()} />}
 

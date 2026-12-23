@@ -4,7 +4,6 @@ import { exigirAcesso } from "@/lib/auth";
 import { noContexto } from "@/lib/db";
 import { carregar, SETOR } from "@/lib/evang-dados";
 import { pode } from "@/lib/permissoes.mjs";
-import { Imprimir } from "../../fichas-online/imprimir";
 import { acao, acaoCidade } from "../acoes";
 
 export default async function Evangelizacao({ params, searchParams }: {
@@ -15,8 +14,8 @@ export default async function Evangelizacao({ params, searchParams }: {
   const { contaId, acampamento, permissoes } = await exigirAcesso(slug, ["quadrante.ver", "quadrante.editar"]);
   if (!/^[0-9a-f-]{36}$/.test(edicao)) notFound();
   const d = await noContexto(contaId, acampamento.id, async (tx) => {
-    const [e] = await tx`select e.numero, e.encerrada_em, e.evang_fechada, m.rotulo from app.edicao e join app.modalidade m on m.valor = e.modalidade where e.id = ${edicao}`;
-    return e ? { e, ...(await carregar(tx, edicao)) } : null;
+    const [e] = await tx`select e.numero, e.encerrada_em, e.evang_fechada, e.fichas_evang_liberadas_em as liberadas, m.rotulo from app.edicao e join app.modalidade m on m.valor = e.modalidade where e.id = ${edicao}`;
+    return e ? { e, anexos: (await tx`select count(*)::int as n from app.evang_anexos(${edicao})`)[0].n as number, ...(await carregar(tx, edicao)) } : null;
   });
   if (!d) notFound();
   const editar = pode(permissoes, "quadrante.editar") && !d.e.encerrada_em;
@@ -53,7 +52,11 @@ export default async function Evangelizacao({ params, searchParams }: {
     <div data-tela>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
         <h1 className="page-title">Evangelização: equipes e casas</h1>
-        <span className="naoimprime"><Imprimir texto="Imprimir lista das equipes" classe="qd-btn qd-btn-ghost text-sm" /></span>
+        {d.equipes.length > 0 && (<span className="naoimprime flex flex-wrap gap-2">
+          <Link href={`/${slug}/evangelizacao/${edicao}/imprimir`} className="qd-btn qd-btn-ghost text-sm">Imprimir lista das equipes</Link>
+          {d.e.evang_fechada && <Link href={`/${slug}/evangelizacao/${edicao}/imprimir?casas=1`} className="qd-btn qd-btn-ghost text-sm">Imprimir as folhas das equipes</Link>}
+          <a href={`/${slug}/evangelizacao/${edicao}/exportar`} className="qd-btn qd-btn-ghost text-sm">Exportar equipes (.xlsx)</a>
+        </span>)}
       </div>
       <p className="text-sm text-[var(--ink-soft)]/70 mb-4">
         {d.e.numero}º {d.e.rotulo} · Equipes de 3 com carro; as casas são repartidas na proporção dos carros de cada equipe e nenhuma equipe visita a cidade de um dos seus membros.
@@ -78,6 +81,12 @@ export default async function Evangelizacao({ params, searchParams }: {
           {d.e.evang_fechada && pode(permissoes, "*") && botao("reabrir", "Reabrir distribuição")}
         </div>
       )}
+
+      <div className="naoimprime card p-3 mb-4 flex flex-wrap items-center gap-3 text-sm">
+        <span className="flex-1 min-w-[14rem]">{!d.e.liberadas ? 'Fichas por tribo: aguardando a secretaria liberar (em Tribos, botão "QUADRANTE OK - Liberar Evangelização").'
+          : d.anexos ? `${d.anexos} arquivo(s) de ficha preenchida. O zip traz uma pasta por tribo e "SEM TRIBO".` : "Nenhuma ficha preenchida foi anexada ainda (anexe na ficha, em Fichas)."}</span>
+        {d.anexos > 0 && <a href={`/${slug}/evangelizacao/${edicao}/fichas`} className="qd-btn qd-btn-ghost">Baixar fichas por tribo (.zip)</a>}
+      </div>
 
       <p className="naoimprime text-sm mb-6">
         <Link href={`/${slug}/evangelizacao/cidades`} className="underline">Cidades e vizinhança</Link>

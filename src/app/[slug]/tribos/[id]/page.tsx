@@ -13,7 +13,7 @@ export default async function Tribos({ params, searchParams }: {
   const { contaId, acampamento, permissoes } = await exigirAcesso(slug, "prefichas.ver");
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const d = await noContexto(contaId, acampamento.id, async (tx) => {
-    const [e] = await tx`select e.numero, e.encerrada_em, m.rotulo from app.edicao e join app.modalidade m on m.valor = e.modalidade where e.id = ${id}`;
+    const [e] = await tx`select e.numero, e.encerrada_em, e.fichas_evang_liberadas_em as liberadas, m.rotulo from app.edicao e join app.modalidade m on m.valor = e.modalidade where e.id = ${id}`;
     if (!e) return null;
     return { e,
       tribos: await tx`select id, nome, cor from app.tribo order by nome`,
@@ -50,6 +50,11 @@ export default async function Tribos({ params, searchParams }: {
       <button className="btn-link cursor-pointer text-xs">OK</button></form>);
   return (<div data-tela>
     <div className="mb-6"><div className="float-right"><a href={`/${slug}/tribos/${id}/exportar`} className="qd-btn qd-btn-ghost text-sm">Exportar tribos (Excel)</a></div><h1 className="page-title">Divisão de Tribos</h1><p className="page-sub">{d.e.numero}º {d.e.rotulo}{d.e.encerrada_em && " (encerrada)"}</p></div>
+    {editar && (<div className="card p-3 mb-4 flex flex-wrap items-center gap-3 text-sm">
+      <span className="flex-1 min-w-[14rem]">{d.e.liberadas ? "Fichas preenchidas liberadas para a Evangelização." : "Quando o quadrante estiver certo, libere as fichas preenchidas para a Evangelização baixar por tribo."}</span>
+      <form action={enviar}><input type="hidden" name="acao" value={d.e.liberadas ? "recolher" : "liberar"} />
+        <button className={d.e.liberadas ? "btn-link text-sm" : "btn-primary px-4 py-2 text-sm"}>{d.e.liberadas ? "Recolher liberação" : "QUADRANTE OK - Liberar Evangelização"}</button></form>
+    </div>)}
     {(erro || sobrou || furadas.length > 0) && (
       <div role="alert" className="mb-6 space-y-1 rounded-lg border border-signal/40 bg-signal/10 p-4 text-sm text-ink">
         {erro && <p>Não foi possível aplicar. Confira se as travas permitem essa tribo.</p>}

@@ -49,6 +49,7 @@ export default async function Fichas({ params, searchParams }: {
         <h1 className="page-title">Fichas dos Núcleos (Neocampistas)</h1>
         <span className="flex gap-2">
           <Link href={`/${slug}/fichas-online/${id}`} className="qd-btn qd-btn-ghost text-sm">Fichas online</Link>
+          {editar && <Link href={`${base}/nucleos`} className="qd-btn qd-btn-ghost text-sm">Controle por núcleo</Link>}
           {editar && <a href="#nova" className="btn-primary px-4 py-2 text-sm">+ Nova ficha</a>}
         </span>
       </div>

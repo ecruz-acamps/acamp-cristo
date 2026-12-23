@@ -30,6 +30,8 @@ export async function acao(slug: string, edicaoId: string, dados: FormData) {
         sobrou = r.pendentes.length;
       } else if (tipo === "limpar" && dados.has("confirmo")) {
         n = (await tx`update app.participacao set tribo_id = null where edicao_id = ${edicaoId} and tribo_id is not null`).count;
+      } else if (tipo === "liberar" || tipo === "recolher") {
+        n = (await tx`update app.edicao set fichas_evang_liberadas_em = ${tipo === "liberar" ? new Date() : null} where id = ${edicaoId}`).count;
       } else if (tipo === "mover") {
         n = (await definirTribo(tx, edicaoId, t("ficha"), t("tribo") === "nenhuma" ? null : t("tribo") || null)) ? 1 : 0;
       } else if (tipo === "lider") {

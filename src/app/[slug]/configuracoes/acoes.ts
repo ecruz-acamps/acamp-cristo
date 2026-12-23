@@ -21,7 +21,9 @@ export async function acao(slug: string, dados: FormData) {
   try {
     ok = await noContexto(contaId, a, async (tx) => {
       let n = 0;
-      if (tipo === "geral") {
+      if (tipo === "ocultar" || tipo === "mostrar") {
+        n = (await tx`update app.pessoa set ocultar_export = ${tipo === "ocultar"} where id = ${t("id")}`).count;
+      } else if (tipo === "geral") {
         n = (await tx`update app.acampamento set nome = ${obrigatorio(t("nome"), 120)},
           recusas_para_fim = ${inteiro(t("recusas"), 1, 20)} where id = ${a}`).count;
       } else if (tipo === "termos_ficha") {
@@ -77,6 +79,6 @@ export async function acao(slug: string, dados: FormData) {
   } catch { ok = false; }
   const tipoEnviado = String(dados.get("acao") ?? "");
   const aba = ({ termos: "termos", termos_ficha: "termos", pergunta: "perguntas", modalidade: "modalidades", novamodalidade: "modalidades",
-    tribo: "tribos", novatribo: "tribos", apagartribo: "tribos", setor: "setores", novosetor: "setores", apagarsetor: "setores" } as Record<string, string>)[tipoEnviado] ?? "geral";
+    tribo: "tribos", novatribo: "tribos", apagartribo: "tribos", setor: "setores", novosetor: "setores", apagarsetor: "setores", ocultar: "exportacao", mostrar: "exportacao" } as Record<string, string>)[tipoEnviado] ?? "geral";
   redirect(`/${slug}/configuracoes?aba=${aba}&${ok ? "ok=1" : "erro=1"}`);
 }
