@@ -30,6 +30,9 @@ export async function acao(slug: string, edicaoId: string, dados: FormData) {
             where id = ${pessoa.slice(2)} and status = 'participou' returning id`;
           pessoa = p?.id ?? "";
         } else if (!pessoa && t("nome").length >= 3) {
+          // cadastro novo com nome já existente escaparia da geladeira e do bloqueio
+          const [igual] = await tx`select 1 from app.pessoa where app.chave_local(nome) = app.chave_local(${t("nome")}) limit 1`;
+          if (igual) throw new Error("REGRA: Já existe alguém com esse nome. Escolha na lista; se for outra pessoa, cadastre em Pessoas.");
           const [p] = await tx`insert into app.pessoa (acampamento_id, nome) values (${a}, ${t("nome")}) returning id`;
           pessoa = p.id;
         }
