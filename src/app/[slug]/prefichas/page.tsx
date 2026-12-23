@@ -16,7 +16,7 @@ export default async function Fila({ params, searchParams }: {
   const { slug } = await params;
   const sp = await searchParams;
   const filtro = { q: String(sp.q ?? "").slice(0, 100), status: sp.status ?? "fila", modalidade: sp.modalidade ?? "",
-    cidade: sp.cidade ?? "", bairro: sp.bairro ?? "", ordem: sp.ordem ?? "" };
+    cidade: sp.cidade ?? "", bairro: sp.bairro ?? "", ordem: sp.ordem ?? "", preferencia: sp.preferencia ?? "" };
   const { contaId, acampamento } = await exigirAcesso(slug, ["prefichas.ver", "prefichas.nucleo"]);
   const d = await noContexto(contaId, acampamento.id, async (tx) => ({
     linhas: await carregarFila(tx),
@@ -55,6 +55,7 @@ export default async function Fila({ params, searchParams }: {
         <select name="ordem" defaultValue={filtro.ordem} aria-label="Ordenar" className="input w-48">
           <option value="">Ordem: posição na fila</option><option value="nome">Ordem: nome (A–Z)</option>
         </select>
+        <label className="flex items-center gap-2"><input type="checkbox" name="preferencia" value="1" defaultChecked={!!filtro.preferencia} /> Só com preferência</label>
         <button className="btn-primary px-4 py-2">Filtrar</button>
       </form>
 
@@ -67,6 +68,7 @@ export default async function Fila({ params, searchParams }: {
               <td className={`${TD} whitespace-nowrap text-xs`}>{l.desde}</td>
               <td className={TD}>
                 <Link href={`/${slug}/prefichas/${l.id}`} className="font-medium hover:underline">{l.nome}</Link>
+                {l.preferencia && <span className="ml-2 rounded-full bg-[#faf3e0] px-2 py-0.5 text-[0.65rem] font-semibold text-[#8a6616]" title={l.preferencia}>★ preferência</span>}
                 {duplicadas.has(l.id) && <span className="ml-2 rounded-full bg-red-100 px-2 py-0.5 text-[0.65rem] font-semibold text-red-800" title="Mesmo e-mail ou telefone de outra ficha">possível duplicado</span>}
                 {l.recusas > 0 && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[0.65rem] font-semibold text-amber-900">{l.recusas} recusa(s)</span>}
               </td>

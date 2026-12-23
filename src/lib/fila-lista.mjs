@@ -4,17 +4,18 @@ const NA_FILA = ["aguardando", "em_contato"];
 
 export async function carregarFila(tx) {
   return tx`select f.id::text, p.posicao::int, f.nome_completo as nome, f.telefone, f.email, f.cidade, f.uf, f.dados->>'bairro' as bairro,
-      f.dados->>'sexo' as sexo, f.dados->>'cpf' as cpf, f.status, f.recusas_seguidas as recusas, f.modalidade, m.rotulo,
+      f.dados->>'sexo' as sexo, f.dados->>'cpf' as cpf, f.status, app.preferencia_ativa(f.id) as preferencia, f.recusas_seguidas as recusas, f.modalidade, m.rotulo,
       extract(year from age(f.data_nascimento))::int as idade,
       to_char(f.entrada_fila_em at time zone 'America/Sao_Paulo', 'DD/MM/YYYY HH24:MI') as desde
     from app.pre_ficha f join app.modalidade m on m.valor = f.modalidade left join app.posicoes() p on p.id = f.id
     order by m.ordem, f.entrada_fila_em, f.id`;
 }
 
-export function filtrarFila(linhas, { q = "", status = "fila", modalidade = "", cidade = "", bairro = "", ordem = "" }) {
+export function filtrarFila(linhas, { q = "", status = "fila", modalidade = "", cidade = "", bairro = "", ordem = "", preferencia = "" }) {
   const termo = normal(q), digitos = q.replace(/\D/g, "");
   const lista = linhas.filter((l) =>
     (!modalidade || l.modalidade === modalidade)
+    && (!preferencia || !!l.preferencia)
     && (status === "todos" || (status === "fila" ? NA_FILA.includes(l.status) : l.status === status))
     && (!cidade || normal(l.cidade) === normal(cidade))
     && (!bairro || normal(l.bairro) === normal(bairro))

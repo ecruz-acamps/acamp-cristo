@@ -25,7 +25,9 @@ export async function acao(slug: string, dados: FormData) {
         n = (await tx`update app.pessoa set ocultar_export = ${tipo === "ocultar"} where id = ${t("id")}`).count;
       } else if (tipo === "geral") {
         n = (await tx`update app.acampamento set nome = ${obrigatorio(t("nome"), 120)},
-          recusas_para_fim = ${inteiro(t("recusas"), 1, 20)} where id = ${a}`).count;
+          recusas_para_fim = ${inteiro(t("recusas"), 1, 20)}, preferencia_edicoes = ${inteiro(t("preferencia"), 0, 10)},
+          casais_exige_campista = ${dados.has("campista")}, casais_exige_senior = ${dados.has("senior")},
+          casais_exige_certidao = ${dados.has("certidao")} where id = ${a}`).count;
       } else if (tipo === "termos_ficha") {
         const termos = t("termos").replace(/\r/g, "").split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean);
         if (!termos.length) return false;

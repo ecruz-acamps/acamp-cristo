@@ -167,3 +167,9 @@ entram na sugestão automática. Equipe ou casa movida à mão é mantida nas pr
 - **Reabrir missão:** só o administrador geral. Os neocampistas voltam a “Confirmado”.
 - **Cartão da ficha online:** quando a pessoa desiste ou sai da missão, o cartão volta a “não preenchida”, com a mesma contra-senha.
 - **CEP:** os formulários completam rua, bairro e cidade (ViaCEP e, se falhar, BrasilAPI). O servidor precisa de saída para a internet.
+
+## Casais e preferência do cônjuge
+
+- A pré-ficha pede CPF. Na modalidade **Casais** pede também o CPF do cônjuge e a certidão. Em Configurações → Geral se escolhe se o cônjuge precisa já ser campista, se os dois precisam do Sênior e se a certidão é obrigatória.
+- Em um acampamento novo, sem histórico, ninguém passa pela conferência: desligue essas exigências até haver campistas cadastrados.
+- **Preferência:** quando um dos cônjuges ligados faz o acampamento, o outro ganha ★ nas edições seguintes (2 por padrão). A equipe liga os cônjuges, registra ou revoga a preferência na pré-ficha.

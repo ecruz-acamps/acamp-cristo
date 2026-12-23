@@ -22,12 +22,12 @@ export default async function Edicao({ params, searchParams }: {
       tribos: await tx`select id, nome, cor from app.tribo order by nome`,
       pessoas: await tx`select f.id, f.nome_completo as nome, f.dados->>'sexo' as sexo, f.status, p.tribo_id
         from app.participacao p join app.pre_ficha f on f.id = p.pre_ficha_id where p.edicao_id = ${id} order by f.nome_completo`,
-      candidatos: await tx`select f.id, f.nome_completo as nome, f.status, p.posicao from app.pre_ficha f
+      candidatos: await tx`select f.id, f.nome_completo as nome, f.status, p.posicao, app.preferencia_ativa(f.id) as preferencia from app.pre_ficha f
         left join app.posicoes() p on p.id = f.id
         where f.modalidade = ${e.modalidade} and f.status in ('aguardando','em_contato','confirmado')
           and not exists (select 1 from app.participacao x join app.edicao y on y.id = x.edicao_id
                           where x.pre_ficha_id = f.id and y.encerrada_em is null)
-        order by (f.status = 'confirmado') desc, p.posicao`,
+        order by (f.status = 'confirmado') desc, (app.preferencia_ativa(f.id) is not null) desc, p.posicao`,
     };
   });
   if (!d) notFound();
@@ -72,7 +72,7 @@ export default async function Edicao({ params, searchParams }: {
           <h2 className="font-medium text-[var(--ink)] mb-2">Incluir pessoa</h2>
           <form className="flex flex-wrap gap-2" action={enviar}><input type="hidden" name="acao" value="incluir" />
             <select name="ficha" aria-label="Pessoa" required className="input w-full sm:w-96"><option value="">Selecione</option>{d.candidatos.map((c) =>
-              <option key={c.id} value={c.id}>{c.nome} — {(STATUS as Record<string, string>)[c.status]}{c.posicao ? ` (${c.posicao}º da fila)` : ""}</option>)}</select>
+              <option key={c.id} value={c.id}>{c.preferencia ? "★ " : ""}{c.nome} — {(STATUS as Record<string, string>)[c.status]}{c.posicao ? ` (${c.posicao}º da fila)` : ""}</option>)}</select>
             <button className="btn-primary px-4 py-2 text-sm">Incluir</button></form>
         </div>
         <details className="card p-4">

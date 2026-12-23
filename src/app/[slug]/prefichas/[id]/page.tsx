@@ -6,6 +6,7 @@ import { CAMPOS, STATUS } from "@/lib/prefichas.mjs";
 import { podeAgirNaFila } from "@/lib/permissoes.mjs";
 import { acao } from "./acoes";
 import { LinkAcesso } from "./link-acesso";
+import { Conjuge, carregarCasal } from "./conjuge";
 import { Aviso, Tabela, TD, Titulo } from "../../../ui";
 
 export default async function Ficha({ params, searchParams }: {
@@ -15,7 +16,8 @@ export default async function Ficha({ params, searchParams }: {
   const { erro } = await searchParams;
   const { contaId, acampamento, permissoes } = await exigirAcesso(slug, ["prefichas.ver", "prefichas.nucleo"]);
   if (!/^\d{1,18}$/.test(id)) notFound();
-  const { f, historico } = await noContexto(contaId, acampamento.id, async (tx) => ({
+  const { f, historico, casal } = await noContexto(contaId, acampamento.id, async (tx) => ({
+    casal: await carregarCasal(tx, id),
     f: (await tx`select f.*, f.data_nascimento::text as nascimento,
       (select posicao from app.posicoes() x where x.id = f.id) as posicao from app.pre_ficha f where id = ${id}`)[0],
     historico: await tx`select id, em, tipo, texto, autor from app.pre_ficha_historico where pre_ficha_id = ${id} order by em desc`,
@@ -29,7 +31,7 @@ export default async function Ficha({ params, searchParams }: {
       <Titulo texto={f.nome_completo} sub={`${(STATUS as Record<string, string>)[f.status]}${f.posicao ? ` · posição ${f.posicao}` : ""}`}>
         <Link href={`/${slug}/prefichas`} className="qd-btn qd-btn-ghost text-sm">← Fila</Link>
       </Titulo>
-      {erro && <Aviso erro>Não aplicado. Recusa e fim da fila exigem comentário e a pessoa na fila.</Aviso>}
+      {erro && <Aviso erro>{erro === "casal" ? "Não foi possível aplicar. Atualize a página e confira os dados." : "Não aplicado. Recusa e fim da fila exigem comentário e a pessoa na fila."}</Aviso>}
       {podeAgirNaFila(permissoes) && (
         <div className="card p-4 mb-6">
           <form className="flex flex-wrap gap-2 text-sm" action={acao.bind(null, slug, id)}>
@@ -44,8 +46,8 @@ export default async function Ficha({ params, searchParams }: {
       )}
       <Tabela titulo="Dados">
         {CAMPOS.filter(([c]) => tudo[c as string]).map(([c, r]) => <tr key={c as string}><th className={th}>{r as string}</th><td className={TD}>{texto(tudo[c as string])}</td></tr>)}
-        {[["cpf", "CPF"], ["conjuge_nome", "Cônjuge"], ["conjuge_telefone", "Telefone do cônjuge"]].filter(([c]) => tudo[c]).map(([c, r]) => <tr key={c}><th className={th}>{r}</th><td className={TD}>{tudo[c]}</td></tr>)}
-      </Tabela>
+        </Tabela>
+      <Conjuge slug={slug} id={id} dados={casal} editar={podeAgirNaFila(permissoes)} />
       <Tabela titulo="Histórico" colunas={["Quando", "O quê", "Detalhe"]}>
         {historico.map((h) => <tr key={h.id}><td className={`${TD} whitespace-nowrap text-xs`}>{h.em.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</td>
           <td className={TD}>{h.tipo.replaceAll("_", " ")}</td><td className={TD}>{h.texto}{h.autor ? ` (${h.autor})` : ""}</td></tr>)}

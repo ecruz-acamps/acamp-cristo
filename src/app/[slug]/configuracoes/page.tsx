@@ -20,7 +20,7 @@ export default async function Configuracoes({ params, searchParams }: {
     ocultas: await tx`select id, nome from app.pessoa where ocultar_export order by nome`,
     visiveis: await tx`select id, nome from app.pessoa where not ocultar_export order by nome`,
     perguntas: await tx`select id, ordem, titulo, tipo, obrigatoria, opcoes, permite_outra, ativa from app.pergunta_servir order by ativa desc, ordem, titulo`,
-    camp: (await tx`select nome, termos, termos_ficha, recusas_para_fim from app.acampamento`)[0],
+    camp: (await tx`select nome, termos, termos_ficha, recusas_para_fim, casais_exige_campista, casais_exige_senior, casais_exige_certidao, preferencia_edicoes from app.acampamento`)[0],
     modalidades: await tx`select valor, rotulo, idade_min, idade_max, ordem, ativa, sexo, regra from app.modalidade order by ordem, rotulo`,
     tribos: await tx`select id, nome, cor, ativa from app.tribo order by nome`,
     setores: await tx`select id, nome, ordem from app.setor order by ordem, nome`,
@@ -51,6 +51,12 @@ export default async function Configuracoes({ params, searchParams }: {
         <form className="card p-4 grid gap-3 max-w-xl" action={enviar}><Tipo v="geral" />
           <label className={rotulo}>Nome do acampamento<input className="input mt-1" name="nome" defaultValue={d.camp.nome} required maxLength={120} /></label>
           <label className={rotulo}>Recusas seguidas para ir ao fim da fila<input className="input mt-1 w-32" name="recusas" type="number" min={1} max={20} required defaultValue={d.camp.recusas_para_fim} /></label>
+          <label className={rotulo}>Preferência do cônjuge: quantas edições seguintes vale (0 desliga)<input className="input mt-1 w-32" name="preferencia" type="number" min={0} max={10} required defaultValue={d.camp.preferencia_edicoes} /></label>
+          <fieldset className="grid gap-1"><legend className="text-sm font-medium mb-1">Inscrição de Casais</legend>
+            <label className={marca}><input type="checkbox" name="campista" defaultChecked={d.camp.casais_exige_campista} /> O cônjuge precisa já ser campista</label>
+            <label className={marca}><input type="checkbox" name="senior" defaultChecked={d.camp.casais_exige_senior} /> Os dois precisam ter feito o Sênior</label>
+            <label className={marca}><input type="checkbox" name="certidao" defaultChecked={d.camp.casais_exige_certidao} /> Exige certidão de casamento religioso</label>
+          </fieldset>
           <button className={`${salvar} justify-self-start`}>Salvar</button>
         </form>
       )}

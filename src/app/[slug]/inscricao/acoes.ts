@@ -3,11 +3,13 @@ import { headers } from "next/headers";
 import { db, noContexto } from "@/lib/db";
 import { novoCodigo } from "@/lib/link";
 import { validar, type Modalidade } from "@/lib/prefichas.mjs";
+import { CERTIDAO_MAX, conferirCasal, tipoCertidao, vincularPorCpf } from "@/lib/casais.mjs";
 
 export type Estado = { vez: number; ok?: boolean; link?: string; aviso?: string; erros?: Record<string, string>; valores?: Record<string, string> };
 
 export async function enviar(slug: string, anterior: Estado, dados: FormData): Promise<Estado> {
-  const entrada = Object.fromEntries([...dados].map(([k, v]) => [k, String(v)]));
+  const entrada = Object.fromEntries([...dados].filter(([, v]) => typeof v === "string").map(([k, v]) => [k, String(v)]));
+  const arquivo = dados.get("certidao");
   const volta = (x: Partial<Estado>): Estado => ({ vez: anterior.vez + 1, valores: entrada, ...x });
   if (entrada.website) return { vez: anterior.vez + 1, ok: true }; // campo isca
   const [camp] = await db()`select * from app.publico(${slug})`;
@@ -30,12 +32,32 @@ export async function enviar(slug: string, anterior: Estado, dados: FormData): P
       and data_nascimento = ${valores.data_nascimento} and status in ('aguardando','em_contato')`;
     if (ja) return volta({ aviso: "Já existe uma pré-ficha na fila com este nome e data de nascimento. Fale com a coordenação." });
 
+    let certidao: { tipo: string; conteudo: Buffer } | null = null;
+    const casal = modalidades.find((m) => m.valor === valores.modalidade)?.regra === "casais";
+    if (casal) {
+      const [{ exige }] = await tx`select casais_exige_certidao as exige from app.acampamento`;
+      if (arquivo instanceof File && arquivo.size) {
+        const conteudo = arquivo.size <= CERTIDAO_MAX ? Buffer.from(await arquivo.arrayBuffer()) : null;
+        const tipo = conteudo && tipoCertidao(conteudo);
+        if (!tipo) return volta({ erros: { certidao: "Envie PDF, JPG ou PNG de até 4 MB." }, aviso: "Confira os campos marcados." });
+        certidao = { tipo, conteudo: conteudo! };
+      } else if (exige) return volta({ erros: { certidao: "Anexe a certidão de casamento religioso." }, aviso: "Confira os campos marcados." });
+      const [{ tentar }] = await tx`select app.permitir_envio(${"casal:" + camp.id + ":" + ip}, 8) as tentar`;
+      if (!tentar) return volta({ aviso: "Muitas tentativas. Fale com a coordenação." });
+      const c = await conferirCasal(tx, { cpf: valores.cpf, conjugeCpf: valores.conjuge_cpf });
+      if (Object.keys(c.erros).length) return volta({ erros: c.erros, aviso: "Confira os campos marcados." });
+    }
+
     const { nome_completo, data_nascimento, telefone, email, cidade, uf, modalidade, ...resto } = valores;
     const { codigo, hash } = novoCodigo();
-    await tx`insert into app.pre_ficha
+    const [nova] = await tx`insert into app.pre_ficha
       (acampamento_id, modalidade, nome_completo, data_nascimento, telefone, email, cidade, uf, dados, termos_aceitos, acesso_hash)
       values (${camp.id}, ${modalidade}, ${nome_completo}, ${data_nascimento}, ${telefone}, ${email}, ${cidade}, ${uf},
-              ${tx.json(resto)}, ${tx.json(termos)}, ${hash})`;
+              ${tx.json(resto)}, ${tx.json(termos)}, ${hash}) returning id`;
+    if (casal) {
+      if (certidao) await tx`insert into app.certidao (acampamento_id, pre_ficha_id, tipo, conteudo) values (${camp.id}, ${nova.id}, ${certidao.tipo}, ${certidao.conteudo})`;
+      await vincularPorCpf(tx, nova.id, valores.conjuge_cpf);
+    }
     return { vez: anterior.vez + 1, ok: true, link: `/${slug}/acompanhar/${codigo}` };
   });
 }
