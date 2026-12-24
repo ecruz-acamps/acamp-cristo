@@ -9,6 +9,7 @@ export async function gerarHash(senha) {
 }
 export async function conferirSenha(senha, guardado) {
   const [, sal, h] = guardado.split("$");
+  if (!h) return false; // conta que só entra pelo Google/Microsoft
   const esperado = Buffer.from(h, "hex");
   return timingSafeEqual(await derivar(senha, Buffer.from(sal, "hex"), esperado.length), esperado);
 }

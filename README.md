@@ -185,6 +185,10 @@ No detalhe da ficha online, **PDF da ficha** gera o A4 com selfie, respostas, re
 - **Nunca serviram** (menu): quem foi campista e nunca serviu até uma missão ser encerrada.
 - **Encerrar** e **excluir** edição são só do administrador. Excluir pede o número da edição e não tem volta.
 
+## Login com Google e Microsoft
+
+Opcional, inclusive obrigando os administradores: veja `docs/login-externo.md`.
+
 ## Testes
 
 Use um banco descartável já migrado e rode `npm test` com `DATABASE_ADMIN_URL` e `DATABASE_URL`.

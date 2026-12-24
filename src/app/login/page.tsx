@@ -2,12 +2,13 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { entrar } from "@/lib/auth";
+import { enderecoRetorno, provedores } from "@/lib/sso.mjs";
 import { Faixa } from "../faixa";
 
 async function acao(dados: FormData) {
   "use server";
-  const ok = await entrar(String(dados.get("email")).trim().toLowerCase(), String(dados.get("senha")), String(dados.get("codigo") ?? ""));
-  redirect(ok ? "/" : "/login?erro=1");
+  const r = await entrar(String(dados.get("email")).trim().toLowerCase(), String(dados.get("senha")), String(dados.get("codigo") ?? ""));
+  redirect(r === "ok" ? "/" : `/login?erro=${r === "externo" ? "admin" : "1"}`);
 }
 
 export default async function Login({ searchParams }: { searchParams: Promise<{ erro?: string }> }) {
@@ -16,8 +17,9 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
   const h = await headers();
   const semCookie = process.env.COOKIE_INSEGURO !== "1" && h.get("x-forwarded-proto") !== "https"
     && !/^(localhost|127\.0\.0\.1|\[::1\])(:|$)/.test(h.get("host") ?? "");
+  const externos = provedores().filter((x) => enderecoRetorno(x.id));
   return (
-    <main data-tela className="min-h-screen flex items-center justify-center p-4 bg-ink relative overflow-hidden">
+    <main data-tela className="!max-w-none min-h-screen flex items-center justify-center p-4 bg-ink relative overflow-hidden">
       <svg aria-hidden viewBox="0 0 400 400" className="absolute w-[600px] h-[600px] opacity-[0.08] pointer-events-none">
         {Array.from({ length: 24 }, (_, i) => {
           const g = (i / 24) * Math.PI * 2;
@@ -37,8 +39,12 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
           <input name="senha" type="password" required placeholder="Senha" autoComplete="current-password" className="input" />
           <input name="codigo" inputMode="text" autoComplete="one-time-code" maxLength={20} placeholder="Código (se usa duas etapas)" aria-label="Código de duas etapas" className="input" />
         </div>
-        {erro && <p className="text-signal text-sm">Não foi possível entrar. Confira os dados ou aguarde 15 minutos.</p>}
+        {erro && <p className="text-signal text-sm">{
+          erro === "admin" ? "Administradores entram pelo botão da conta Google ou Microsoft, abaixo."
+          : erro === "externo" ? "Não foi possível entrar por essa conta. O e-mail dela precisa ser o mesmo cadastrado no sistema."
+          : "Não foi possível entrar. Confira os dados ou aguarde 15 minutos."}</p>}
         <button className="btn-primary w-full py-2.5">Entrar</button>
+        {externos.map((x) => <a key={x.id} href={`/api/sso/${x.id}`} className="qd-btn qd-btn-ghost w-full justify-center text-sm">Entrar com {x.nome}</a>)}
         <p className="text-center"><Link href="/esqueci" className="btn-link text-sm">Esqueci minha senha</Link></p>
       </form>
     </main>

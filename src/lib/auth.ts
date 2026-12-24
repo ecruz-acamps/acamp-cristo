@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { db, noContexto } from "./db";
 import { conferirSenha, gerarHash } from "./senha.mjs";
+import { exigeExterno } from "./sso.mjs";
 import { pode } from "./permissoes.mjs";
 import { conferirCodigo, gerarReservas, gerarSegredo, resumoReserva } from "./totp.mjs";
 
@@ -11,21 +12,37 @@ const COOKIE = "sessao";
 const resumo = (t: string) => createHash("sha256").update(t).digest("hex");
 const hashFalso = gerarHash("conta-inexistente"); // iguala o tempo de resposta
 
-export async function entrar(email: string, senha: string, digitado = "") {
+export async function entrar(email: string, senha: string, digitado = ""): Promise<"ok" | "externo" | "erro"> {
   const [c] = await db()`select * from app.login_buscar(${email})`;
-  if (c.bloqueado) return false;
+  if (c.bloqueado) return "erro";
   const ok = await conferirSenha(senha, c.senha_hash ?? (await hashFalso));
   if (!ok || !c.id || !(await segundaEtapa(email, digitado))) {
     await db()`select app.login_falhou(${email})`;
-    return false;
+    return "erro";
   }
+  // só avisa depois da senha certa, para não revelar quem é administrador
+  const [a] = await db()`select app.conta_administra(${c.id}) as sim`;
+  if (exigeExterno(email, a.sim as boolean)) return "externo";
   const token = randomBytes(32).toString("base64url");
   await db()`select app.sessao_criar(${resumo(token)}, ${c.id})`;
+  await gravarCookie(token);
+  return "ok";
+}
+
+/** Depois de o provedor confirmar quem é a pessoa. As duas etapas, aqui, são as do provedor. */
+export async function entrarExterno(provedor: string, sujeito: string, email: string) {
+  const token = randomBytes(32).toString("base64url");
+  const [r] = await db()`select app.externo_entrar(${provedor}, ${sujeito}, ${email}, ${resumo(token)}) as conta`;
+  if (!r.conta) return false;
+  await gravarCookie(token);
+  return true;
+}
+
+async function gravarCookie(token: string) {
   (await cookies()).set(COOKIE, token, {
     httpOnly: true, sameSite: "lax", path: "/", maxAge: 43200,
     secure: process.env.COOKIE_INSEGURO !== "1",
   });
-  return true;
 }
 
 /** Senha certa não basta para quem ligou as duas etapas. Aceita o código do aplicativo ou um de reserva. */
