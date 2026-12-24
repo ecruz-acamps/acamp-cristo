@@ -1,9 +1,10 @@
+import { TabelaFiltravel } from "./filtro-tabela";
 import Link from "next/link";
 import { exigirAcesso } from "@/lib/auth";
 import { noContexto } from "@/lib/db";
 import { carregarFila, filtrarFila, repetidas } from "@/lib/fila-lista.mjs";
 import { STATUS } from "@/lib/prefichas.mjs";
-import { Abas, Tabela, TD, Titulo } from "../../ui";
+import { Abas, TD, Titulo } from "../../ui";
 
 const COR: Record<string, string> = {
   aguardando: "bg-amber-100 text-amber-900", em_contato: "bg-sky-100 text-sky-900", confirmado: "bg-green-100 text-green-800",
@@ -31,6 +32,7 @@ export default async function Fila({ params, searchParams }: {
   return (
     <div data-tela>
       <Titulo texto="Fila de espera" sub={`${naFila.length} pessoa(s) aguardando · ordem de entrada na fila`}>
+        <Link href={`/${slug}/prefichas/resumo`} className="qd-btn qd-btn-ghost text-sm">Resumo por cidade</Link>
         <Link href={`/${slug}/prefichas/revisar`} className="qd-btn qd-btn-ghost text-sm">Revisar modalidade</Link>
         <a href={`/${slug}/prefichas/exportar?${consulta({})}`} className="qd-btn qd-btn-ghost text-sm">Exportar CSV</a>
         <Link href={`/${slug}/inscricao`} className="btn-primary px-4 py-2 text-sm">Formulário público</Link>
@@ -60,11 +62,15 @@ export default async function Fila({ params, searchParams }: {
         <button className="btn-primary px-4 py-2">Filtrar</button>
       </form>
 
-      <Tabela colunas={["Posição", "Na fila desde", "Nome", "Idade", "Modalidade", "Cidade", "Telefone", "Status"]}>
-        {lista.slice(0, 500).map((l) => {
+      <TabelaFiltravel key={consulta({})} colunas={["Posição", "Na fila desde", "Nome", "Idade", "Modalidade", "Cidade", "Telefone", "Status"]} linhas={lista.map((l) => {
           const fone = String(l.telefone).replace(/\D/g, "");
-          return (
-            <tr key={l.id}>
+          const situacao = (STATUS as Record<string, string>)[l.status];
+          const quando = String(l.desde).replace(/^(\d\d)\/(\d\d)\/(\d{4})/, "$3$2$1");
+          return { id: String(l.id),
+            textos: [String(l.posicao ?? ""), String(l.desde).slice(0, 10), l.nome, String(l.idade ?? ""), l.rotulo, `${l.cidade}/${l.uf}`, l.telefone, situacao],
+            valores: [l.posicao, quando, l.nome, l.idade, l.rotulo, `${l.cidade}/${l.uf}`, l.telefone, situacao],
+            no: (
+            <tr>
               <td className={`${TD} font-mono font-semibold`}>{l.posicao ?? "—"}</td>
               <td className={`${TD} whitespace-nowrap text-xs`}>{l.desde}</td>
               <td className={TD}>
@@ -77,13 +83,11 @@ export default async function Fila({ params, searchParams }: {
               <td className={TD}>{l.rotulo}</td>
               <td className={TD}>{l.cidade}/{l.uf}{l.bairro && <span className="block text-xs text-[var(--ink-soft)]/70">{l.bairro}</span>}</td>
               <td className={`${TD} whitespace-nowrap`}>{fone.length >= 10 ? <a href={`https://wa.me/55${fone}`} target="_blank" rel="noopener noreferrer" className="hover:underline">{l.telefone}</a> : l.telefone}</td>
-              <td className={TD}><span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${COR[l.status]}`}>{(STATUS as Record<string, string>)[l.status]}</span></td>
+              <td className={TD}><span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${COR[l.status]}`}>{situacao}</span></td>
             </tr>
-          );
-        })}
-      </Tabela>
+          ) };
+        })} />
       {!lista.length && <p className="text-sm text-[var(--ink-soft)]/60">Nenhuma pré-ficha encontrada com esses filtros.</p>}
-      {lista.length > 500 && <p className="text-sm text-[var(--ink-soft)]/60">Mostrando 500 de {lista.length}. Use os filtros.</p>}
     </div>
   );
 }

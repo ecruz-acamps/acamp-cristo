@@ -25,6 +25,7 @@ export const CAMPOS = [
   ["nome_completo","Nome completo","text",true], ["data_nascimento","Data de nascimento","date",true], ["cpf","CPF","text",true],
   ["estado_civil","Estado civil",ESTADOS_CIVIS,true], ["sexo","Sexo",SEXOS,true],
   ["modalidade","Modalidade","modalidade",true], ["telefone","Telefone com DDD","tel",true], ["email","E-mail","email",true],
+  ["instagram","Instagram","text"], ["facebook","Facebook","text"],
   ["conjuge_nome","Nome do cônjuge","text"], ["conjuge_telefone","Telefone do cônjuge","tel"],
   ["conjuge_fez","Seu cônjuge já fez o acampamento?","simnao"], ["conjuge_numero","Qual o número? (se souber)","text"],
   ["conjuge_cpf","CPF do cônjuge","text"],

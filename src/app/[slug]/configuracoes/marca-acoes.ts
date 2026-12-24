@@ -20,7 +20,7 @@ export async function acaoMarca(slug: string, dados: FormData) {
     const erro = conferirCores(principal, destaque);
     if (erro) volta(`falha=${encodeURIComponent(erro)}`);
   }
-  if (acao === "logo") {
+  if (acao === "logo" || acao === "logoimpressao") {
     const arquivo = dados.get("logo");
     logo = arquivo instanceof File ? Buffer.from(await arquivo.arrayBuffer()) : null;
     if (!logo || !png(logo)) volta(`falha=${encodeURIComponent("Escolha uma imagem de até 300 KB.")}`);
@@ -28,6 +28,7 @@ export async function acaoMarca(slug: string, dados: FormData) {
   await noContexto(contaId, acampamento.id, async (tx) => {
     if (acao === "cores" || acao === "padrao") await tx`update app.acampamento set cor_principal = ${principal}, cor_destaque = ${destaque}`;
     else if (acao === "logo" || acao === "semlogo") await tx`update app.acampamento set logo = ${logo}`;
+    else if (acao === "logoimpressao" || acao === "semlogoimpressao") await tx`update app.acampamento set logo_impressao = ${logo}`;
     else return;
     await tx`insert into app.auditoria (acampamento_id, conta_id, acao, detalhe) values (${acampamento.id}, ${contaId}, ${"config.marca_" + acao}, '{}')`;
   });

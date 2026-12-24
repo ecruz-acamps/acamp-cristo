@@ -14,3 +14,4 @@
 .ficha-impressa .imp-rodape { margin-top: 8px; border-top: 1px solid #999; padding-top: 5px; font-size: 7pt; color: #444; }
 @media screen and (max-width: 640px) { .ficha-impressa .imp-campo { grid-column: span 12 !important; } }
 @media print { @page { size: A4; margin: 10mm; } .ficha-impressa { padding: 0; } }
+.ficha-impressa .imp-logo { max-height: 18mm; max-width: 40mm; object-fit: contain; }

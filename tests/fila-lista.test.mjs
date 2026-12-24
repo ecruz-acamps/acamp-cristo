@@ -18,3 +18,11 @@ test("CSV: fórmula vira texto", () => {
   assert.equal(celula("=1+1"), '"\'=1+1"');
   assert.equal(celula('a"b'), '"a""b"');
 });
+
+test("resumo agrupa por cidade e bairro sem ligar para acento", async () => {
+  const { resumirPorCidade } = await import("../src/lib/resumo.mjs");
+  const r = resumirPorCidade([{ uf: "SC", cidade: "São José", bairro: "Centro", modalidade: "juvenil" },
+    { uf: "SC", cidade: "sao jose", bairro: "centro", modalidade: "senior" }]);
+  assert.equal(r.cidades.length, 1);
+  assert.equal(r.cidades[0].bairros[0].total, 2);
+});

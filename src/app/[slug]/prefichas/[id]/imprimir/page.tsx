@@ -23,7 +23,7 @@ export default async function FichaImpressa({ params }: { params: Promise<{ slug
       (select rotulo from app.modalidade m where m.valor = f.modalidade) as modalidade_nome,
       exists (select 1 from app.foto_pre_ficha x where x.pre_ficha_id = f.id) as tem_foto from app.pre_ficha f where id = ${id}`;
     if (!f) return null;
-    const [camp] = await tx`select nome, impressao_titulo, impressao_subtitulo, impressao_direita from app.acampamento`;
+    const [camp] = await tx`select nome, impressao_titulo, impressao_subtitulo, impressao_direita, encode(coalesce(logo_impressao, logo), 'base64') as logo from app.acampamento`;
     const [eu] = await tx`select nome from app.pessoa where conta_id = ${contaId}`;
     await tx`insert into app.auditoria (acampamento_id, conta_id, acao, detalhe)
       values (${acampamento.id}, ${contaId}, 'preficha.impressao', ${tx.json({ ficha: id })})`;
@@ -39,6 +39,7 @@ export default async function FichaImpressa({ params }: { params: Promise<{ slug
       <div className="naoimprime flex gap-3 mb-4"><Imprimir /><Link href={`/${slug}/prefichas/${id}`} className="qd-btn qd-btn-ghost text-sm">← Voltar</Link></div>
       <div className="ficha-impressa">
         <header className="imp-topo">
+          {camp.logo && <img className="imp-logo" src={`data:image/png;base64,${camp.logo}`} alt="" />}
           <div className="imp-centro"><p className="imp-subtitulo">{camp.impressao_subtitulo || camp.nome}</p><h1>{camp.impressao_titulo || "Ficha de pré-inscrição"}</h1></div>
           <div className="imp-dir">{partes ? <><strong>{partes[1].toUpperCase()}</strong><span>{partes[2]}</span></> : <strong>{direita}</strong>}</div>
         </header>
@@ -47,6 +48,7 @@ export default async function FichaImpressa({ params }: { params: Promise<{ slug
         <L><C r="Rua e número" c={8}>{[x.logradouro, x.numero].filter(Boolean).join(", ")}</C><C r="Complemento">{x.complemento}</C></L>
         <L><C r="Bairro" c={8}>{x.bairro}</C><C r="Cidade e estado">{f.cidade ? `${f.cidade} - ${f.uf}` : ""}</C></L>
         <L><C r="Telefone">{f.telefone}</C><C r="E-mail" c={8}>{f.email}</C></L>
+        {(x.instagram || x.facebook) && <L><C r="Instagram" c={6}>{x.instagram}</C><C r="Facebook" c={6}>{x.facebook}</C></L>}
         <L><C r="Data nascimento" c={3}>{br(f.nascimento)}</C><C r="Idade" c={3}>{f.idade}</C><C r="Sexo" c={3}>{rotulo(SEXOS, x.sexo)}</C><C r="Religião" c={3}>{x.religiao}</C></L>
         <L><C r="Estado civil" c={4}>{rotulo(ESTADOS_CIVIS, x.estado_civil)}</C><C r="Cônjuge é campista?" c={3}>{sn(x.conjuge_fez)}{x.conjuge_numero ? ` (${x.conjuge_numero}º)` : ""}</C>
           <C r="Nome cônjuge" c={5}>{[x.conjuge_nome, x.conjuge_cpf, x.conjuge_telefone].filter(Boolean).join(" · ")}</C></L>

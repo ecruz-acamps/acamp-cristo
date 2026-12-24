@@ -25,7 +25,7 @@ export default async function Configuracoes({ params, searchParams }: {
     ocultas: await tx`select id, nome from app.pessoa where ocultar_export order by nome`,
     visiveis: await tx`select id, nome from app.pessoa where not ocultar_export order by nome`,
     perguntas: await tx`select id, ordem, titulo, tipo, obrigatoria, opcoes, permite_outra, ativa from app.pergunta_servir order by ativa desc, ordem, titulo`,
-    camp: (await tx`select nome, termos, termos_ficha, recusas_para_fim, casais_exige_campista, casais_exige_senior, casais_exige_certidao, conta_obrigatoria, preferencia_edicoes, impressao_titulo, impressao_subtitulo, impressao_direita, mensagem_cartao, cor_principal, cor_destaque, left(md5(logo), 8) as logo_versao from app.acampamento`)[0],
+    camp: (await tx`select nome, termos, termos_ficha, recusas_para_fim, casais_exige_campista, casais_exige_senior, casais_exige_certidao, conta_obrigatoria, preferencia_edicoes, impressao_titulo, impressao_subtitulo, impressao_direita, mensagem_cartao, cor_principal, cor_destaque, left(md5(logo), 8) as logo_versao, encode(logo_impressao, 'base64') as logo_impressao from app.acampamento`)[0],
     modalidades: await tx`select valor, rotulo, idade_min, idade_max, ordem, ativa, sexo, regra from app.modalidade order by ordem, rotulo`,
     tribos: await tx`select id, nome, cor, ativa from app.tribo order by nome`,
     setores: await tx`select id, nome, ordem from app.setor order by ordem, nome`,
@@ -76,6 +76,13 @@ export default async function Configuracoes({ params, searchParams }: {
           <LogoCampo />
         </form>
         {d.camp.logo_versao && <form action={acaoMarca.bind(null, slug)}><Tipo v="semlogo" /><button className={perigo}>Remover logo</button></form>}
+        <form className="card p-4 my-4 grid gap-3 max-w-xl" action={acaoMarca.bind(null, slug)}><Tipo v="logoimpressao" />
+          <h2 className="font-medium text-[var(--ink)]">Logo da ficha impressa</h2>
+          <p className={nota}>Opcional. Sem ele, a pré-ficha impressa usa o logo acima.</p>
+          {d.camp.logo_impressao && <img src={`data:image/png;base64,${d.camp.logo_impressao}`} alt="Logo da impressão atual" className="h-20 w-auto justify-self-start" />}
+          <LogoCampo />
+        </form>
+        {d.camp.logo_impressao && <form action={acaoMarca.bind(null, slug)}><Tipo v="semlogoimpressao" /><button className={perigo}>Remover logo da impressão</button></form>}
       </>)}
 
       {aba === "geral" && (
