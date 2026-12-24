@@ -5,6 +5,7 @@ import { noContexto } from "@/lib/db";
 import { CAMPOS, ESTADOS_CIVIS, SEXOS, STATUS } from "@/lib/prefichas.mjs";
 import { podeAgirNaFila } from "@/lib/permissoes.mjs";
 import { acao } from "./acoes";
+import { certidao, trocarModalidade } from "./modalidade-acoes";
 import { LinkAcesso } from "./link-acesso";
 import { acaoConta } from "./conta-acoes";
 import { Conjuge, carregarCasal } from "./conjuge";
@@ -13,10 +14,10 @@ import { acaoFoto } from "./foto-acoes";
 import { Aviso, Tabela, TD, Titulo } from "../../../ui";
 
 export default async function Ficha({ params, searchParams }: {
-  params: Promise<{ slug: string; id: string }>; searchParams: Promise<{ erro?: string }>;
+  params: Promise<{ slug: string; id: string }>; searchParams: Promise<{ erro?: string; aviso?: string }>;
 }) {
   const { slug, id } = await params;
-  const { erro } = await searchParams;
+  const { erro, aviso } = await searchParams;
   const { contaId, acampamento, permissoes } = await exigirAcesso(slug, ["prefichas.ver", "prefichas.nucleo"]);
   if (!/^\d{1,18}$/.test(id)) notFound();
   const { f, historico, casal, conta } = await noContexto(contaId, acampamento.id, async (tx) => ({
@@ -42,6 +43,7 @@ export default async function Ficha({ params, searchParams }: {
       </Titulo>
       {erro && <Aviso erro>{erro === "foto" ? "Não foi possível salvar a foto. Escolha outra imagem." : erro === "casal" ? "Não foi possível aplicar. Atualize a página e confira os dados." : "Não aplicado. Recusa e fim da fila exigem comentário e a pessoa na fila; para retirar, escreva a justificativa (pelo menos 10 letras)."}</Aviso>}
       {f.status === "retirado" && <Aviso erro>Retirada da fila. A justificativa está no histórico. Para voltar à fila, mude o status para Aguardando.</Aviso>}
+      {aviso && <Aviso erro>{aviso}</Aviso>}
       {podeAgirNaFila(permissoes) && (
         <div className="card p-4 mb-6">
           <form className="flex flex-wrap gap-2 text-sm" action={acao.bind(null, slug, id)}>
@@ -51,6 +53,18 @@ export default async function Ficha({ params, searchParams }: {
             <select name="status" aria-label="Status" defaultValue={f.status} className="input w-44">{Object.entries(STATUS).filter(([v]) => v !== "retirado" || f.status === v).map(([v, r]) => <option key={v} value={v}>{r}</option>)}</select>
             <input name="texto" placeholder="Comentário ou motivo" maxLength={1000} className="input flex-1 min-w-48" />
             <button className="btn-primary px-4 py-2">Aplicar</button>
+          </form>
+          <form action={trocarModalidade.bind(null, slug, id, "ficha")} className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+            <span>Modalidade</span>
+            <select name="modalidade" aria-label="Modalidade" defaultValue={f.modalidade} className="input !w-44">
+              {(casal?.modalidades ?? []).map((m) => <option key={m.valor} value={m.valor}>{m.rotulo}</option>)}</select>
+            <button className="qd-btn qd-btn-ghost">Alterar modalidade</button>
+          </form>
+          <form action={certidao.bind(null, slug, id)} className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+            <span>Certidão de casamento</span>
+            <input type="file" name="certidao" accept="application/pdf,image/jpeg,image/png" aria-label="Arquivo da certidão" />
+            <button name="acao" value="anexar" className="qd-btn qd-btn-ghost">{casal?.f.certidao ? "Substituir" : "Anexar"}</button>
+            {casal?.f.certidao && <button name="acao" value="remover" className="btn-danger-link">Excluir certidão</button>}
           </form>
           <LinkAcesso slug={slug} id={id} />
         </div>

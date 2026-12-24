@@ -66,3 +66,13 @@ test("retirar da fila exige justificativa; só volta mudando o status", async ()
   assert.equal(f.status, "retirado");
   assert.equal(await como(A, (tx) => agir(tx, { acampamentoId: A, id: um.id, acao: "status", status: "aguardando", texto: "" })), true);
 });
+
+test("troca de modalidade respeita a regra e tira a ficha da revisão", async () => {
+  const { paraRevisar, revisarModalidade } = await import("../src/lib/modalidade.mjs");
+  await como(A, (tx) => tx`insert into app.pre_ficha_historico (acampamento_id, pre_ficha_id, tipo, texto) values (${A}, ${um.id}, 'observacao', 'revisar modalidade')`);
+  assert.ok((await como(A, paraRevisar)).some((f) => f.id === String(um.id)));
+  assert.match(await como(A, (tx) => revisarModalidade(tx, A, um.id, "casais")), /Casais/);
+  const [{ modalidade }] = await como(A, (tx) => tx`select modalidade from app.pre_ficha where id = ${um.id}`);
+  assert.equal(await como(A, (tx) => revisarModalidade(tx, A, um.id, modalidade)), null);
+  assert.ok(!(await como(A, paraRevisar)).some((f) => f.id === String(um.id)));
+});

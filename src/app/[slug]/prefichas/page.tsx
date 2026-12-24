@@ -31,6 +31,7 @@ export default async function Fila({ params, searchParams }: {
   return (
     <div data-tela>
       <Titulo texto="Fila de espera" sub={`${naFila.length} pessoa(s) aguardando · ordem de entrada na fila`}>
+        <Link href={`/${slug}/prefichas/revisar`} className="qd-btn qd-btn-ghost text-sm">Revisar modalidade</Link>
         <a href={`/${slug}/prefichas/exportar?${consulta({})}`} className="qd-btn qd-btn-ghost text-sm">Exportar CSV</a>
         <Link href={`/${slug}/inscricao`} className="btn-primary px-4 py-2 text-sm">Formulário público</Link>
       </Titulo>
