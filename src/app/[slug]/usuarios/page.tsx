@@ -40,9 +40,9 @@ export default async function Usuarios({ params, searchParams }: {
           {d.pedidos.map((p) => (
             <form key={p.id} action={pedido.bind(null, slug)} className="flex flex-wrap items-center gap-2 text-sm"><input type="hidden" name="pedido" value={p.id} />
               <span className="font-medium">{p.nome}</span><span className="text-[var(--ink-soft)]/70">{p.email}</span>
-              <select name="perfil" aria-label={`Perfil de ${p.nome}`} className="input !w-56">{concedo.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}</select>
+              <select name="perfil" aria-label={`Perfil de ${p.nome}`} required defaultValue="" className="input !w-56"><option value="">Escolha o perfil</option>{concedo.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}</select>
               <button name="acao" value="liberar" className="btn-primary px-3 py-1.5">Liberar</button>
-              <button name="acao" value="recusar" className={perigo}>Recusar</button></form>))}
+              <button name="acao" value="recusar" formNoValidate className={perigo}>Recusar</button></form>))}
         </div>)}
       <div className="space-y-2 mb-6">
         {d.usuarios.map((u) => {

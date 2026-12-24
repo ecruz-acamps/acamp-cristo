@@ -133,9 +133,25 @@ neocampistas, logins, geladeira, evangelização, fotos nem inscrições de serv
 - Tabela nova: incluir `acampamento_id`, política RLS, grant e teste em `tests/`.
 - Pessoa é cadastrada por acampamento; só o login (e-mail e senha) é global.
 
-## Ainda falta
+## Fila, equipe e Quadrante: rotinas
 
-- Avisos por push.
+- **Fila:** filtro por coluna (como no Excel), **Resumo por cidade** com CSV, **Revisar modalidade**, retirar da fila com justificativa, certidão anexada pela equipe.
+- **Acampamentos antigos:** em Edições, marque "Já aconteceu" ao criar e use **Registrar quem fez**.
+- **Núcleos:** **Dividir cidade por bairros**; no controle por núcleo dá para digitar as fichas de papel (em branco, o sistema calcula).
+- **Quadrante:** excluir os integrantes de um setor; apagar o preenchimento de um cartão online enviado por engano.
+- **Logo da ficha impressa:** Configurações → Logo e cores.
+
+## Cadastro da equipe
+
+Desligado por padrão. Ligue em Configurações → Geral; a pessoa pede acesso em `/<acampamento>/cadastro-equipe`, confirma o e-mail e um administrador libera em Usuários, escolhendo o perfil. Depende do SMTP e de `URL_PUBLICA`.
+
+## Avisos no celular e app instalável
+
+Ligue em Configurações → Geral. O participante ativa em **Minha conta**; o aviso não leva dado pessoal. Exige HTTPS (no iPhone, a página precisa estar na Tela de Início). As chaves de envio são criadas sozinhas e guardadas no banco. O navegador também oferece instalar o sistema como app.
+
+## Não veio dos sistemas antigos
+
+- Alta disponibilidade (segundo servidor) e tela de licença.
 
 ## Aparência, ordem e mensagem do cartão
 

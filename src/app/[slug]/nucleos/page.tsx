@@ -14,8 +14,8 @@ export default async function Nucleos({ params, searchParams }: {
     nucleos: await tx`select id, nome from app.nucleo order by nome`,
     areas: await tx`select id, nucleo_id, uf, cidade, bairro from app.nucleo_area order by cidade, bairro`,
     ligados: await tx`select pn.nucleo_id, pe.id, pe.nome from app.pessoa_nucleo pn join app.pessoa pe on pe.id = pn.pessoa_id order by pe.nome`,
-    bairros: !cidadeBusca ? [] : await tx`select bairro from app.pre_ficha
-      where uf = ${ufBusca} and lower(cidade) = lower(${cidadeBusca}) and coalesce(bairro, '') <> '' group by bairro
+    bairros: !cidadeBusca ? [] : await tx`select dados->>'bairro' as bairro from app.pre_ficha
+      where uf = ${ufBusca} and lower(cidade) = lower(${cidadeBusca}) and coalesce(dados->>'bairro', '') <> ''
       union select bairro from app.nucleo_area where uf = ${ufBusca} and lower(cidade) = lower(${cidadeBusca}) and bairro is not null order by 1`,
     pessoas: await tx`select distinct pe.id, pe.nome from app.pessoa pe join app.pessoa_perfil pp on pp.pessoa_id = pe.id
       join app.perfil pf on pf.id = pp.perfil_id where 'prefichas.nucleo' = any(pf.permissoes) order by pe.nome`,

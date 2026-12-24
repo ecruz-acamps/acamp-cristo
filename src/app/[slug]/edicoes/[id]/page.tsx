@@ -20,9 +20,9 @@ export default async function Edicao({ params, searchParams }: {
     const busca = `%${q.trim().slice(0, 80)}%`;
     return {
       e,
-      antigos: !e.encerrada_em || !q.trim() ? [] : await tx`select f.id, f.nome_completo as nome, f.cidade, f.uf, f.bairro, f.status from app.pre_ficha f
+      antigos: !e.encerrada_em || !q.trim() ? [] : await tx`select f.id, f.nome_completo as nome, f.cidade, f.uf, f.dados->>'bairro' as bairro, f.status from app.pre_ficha f
         where (${!!todas} or f.modalidade = ${e.modalidade}) and not exists (select 1 from app.participacao x where x.edicao_id = ${id} and x.pre_ficha_id = f.id)
-          and concat_ws(' ', f.nome_completo, f.cidade, f.bairro, f.telefone) ilike ${busca}
+          and concat_ws(' ', f.nome_completo, f.cidade, f.dados->>'bairro', f.telefone) ilike ${busca}
         order by f.nome_completo limit 50`,
       tribos: await tx`select id, nome, cor from app.tribo order by nome`,
       pessoas: await tx`select f.id, f.nome_completo as nome, f.dados->>'sexo' as sexo, f.status, p.tribo_id
