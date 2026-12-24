@@ -1,5 +1,6 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { chamarEvangelizacao } from "../src/lib/chamar.mjs";
 import postgres from "postgres";
 
 const dono = postgres(process.env.DATABASE_ADMIN_URL, { max: 1, onnotice: () => {} });
@@ -71,4 +72,19 @@ test("só o administrador geral inclui servos", async () => {
   const p = await pessoa("Novo Sem Permissao");
   await assert.rejects(servir(p, 3, 0, sec), /administrador geral/);
   await servir(p, 3, 1);
+});
+
+test("chamar Evangelização traz os neocampistas e conta quem está impedido", async () => {
+  await dono`update app.edicao set encerrada_em = now() where id = ${ed[4]}`;
+  const [{ id: destino }] = await dono`insert into app.edicao (acampamento_id, modalidade, numero) values (${camp}, 'juvenil', 9) returning id`;
+  for (const [n, nome] of [[1, "Neo Um"], [2, "Neo Frio"]]) {
+    const [f] = await dono`insert into app.pre_ficha (acampamento_id, modalidade, nome_completo, data_nascimento, telefone, email, cidade, uf, dados, termos_aceitos, acesso_hash)
+      values (${camp}, 'juvenil', ${nome}, '2005-01-01', '48999990000', 'x@y.co', 'C', 'SC', '{}', '[]', ${s + nome}) returning id`;
+    await dono`insert into app.participacao (acampamento_id, edicao_id, pre_ficha_id, numero) values (${camp}, ${ed[4]}, ${f.id}, ${n})`;
+  }
+  const frio = await pessoa("Neo Frio");
+  await como(admin, (tx) => tx`insert into app.geladeira (acampamento_id, pessoa_id, ate, motivo, solicitado_por) values (${camp}, ${frio}, app.hoje() + 9, 'xxx', 'Padre')`);
+  const r = await como(admin, (tx) => chamarEvangelizacao(tx, camp, ed[4], destino));
+  assert.deepEqual([r.total, r.adicionados, r.barrados.length], [2, 1, 1]);
+  assert.equal((await como(admin, (tx) => chamarEvangelizacao(tx, camp, ed[4], destino))).jaEstavam, 1);
 });

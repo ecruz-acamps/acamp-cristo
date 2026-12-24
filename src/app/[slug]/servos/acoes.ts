@@ -1,4 +1,5 @@
 "use server";
+import { chamarEvangelizacao } from "@/lib/chamar.mjs";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { exigirAcesso } from "@/lib/auth";
@@ -157,6 +158,25 @@ export async function mover(slug: string, edicaoId: string, servoId: string, set
     const m = e instanceof Error ? e.message : "";
     return { error: m.startsWith("REGRA: ") ? m.slice(7) : "Não foi possível mover." };
   }
+}
+
+export type Chamada = { erro?: string; resumo?: string; barrados?: string[] };
+/** Todos os neocampistas de uma edição entram na Evangelização desta. */
+export async function chamar(slug: string, edicaoId: string, _: Chamada, dados: FormData): Promise<Chamada> {
+  const { contaId, acampamento } = await exigirAcesso(slug, "*");
+  const origem = String(dados.get("origem") ?? "");
+  if (!/^[0-9a-f-]{36}$/.test(origem)) return { erro: "Escolha a edição." };
+  try {
+    const r = await noContexto(contaId, acampamento.id, async (tx) => {
+      const r = await chamarEvangelizacao(tx, acampamento.id, origem, edicaoId);
+      if (r) await tx`insert into app.auditoria (acampamento_id, conta_id, acao, detalhe)
+        values (${acampamento.id}, ${contaId}, 'servo.chamar_evangelizacao', ${tx.json({ edicao: edicaoId, origem, adicionados: r.adicionados })})`;
+      return r;
+    });
+    if (!r) return { erro: "Não foi possível chamar. Confira se a edição está aberta." };
+    revalidatePath(`/${slug}/servos/${edicaoId}`);
+    return { resumo: `${r.adicionados} adicionados à Evangelização${r.jaEstavam ? `, ${r.jaEstavam} já estavam nesta edição` : ""}${r.barrados.length ? `, ${r.barrados.length} com impedimento (não adicionados)` : ""}.`, barrados: r.barrados };
+  } catch { return { erro: "Não foi possível chamar a Evangelização." }; }
 }
 
 /** Incluir a partir da edição de referência. As regras do banco (geladeira, liderança etc.) continuam valendo. */

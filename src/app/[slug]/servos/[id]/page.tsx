@@ -7,6 +7,7 @@ import { acao } from "../acoes";
 import { Icon } from "../../../icones";
 import { Adicionar, Escolha, Respostas, SetorCard } from "./controles";
 import { Arrastavel, Chamar, Destino, Foto, PainelReferencia, Setas, type Referencia } from "./extras";
+import { ChamarEvangelizacao } from "./chamar";
 import { compararServos, deuSim, trocaveis } from "@/lib/ordem.mjs";
 
 const FUNCOES = ["COORDENADOR", "AUXILIAR", "APOIO", "INTEGRANTE"];
@@ -33,6 +34,9 @@ export default async function Quadrante({ params, searchParams }: {
       where x.id <> ${id} order by x.data_inicio desc nulls last, x.numero desc`;
     const ref = edicoes.find((x) => x.id === busca.ref)?.id as string | undefined;
     return {
+      origens: pode(permissoes, "*") ? await tx`select x.id::text, x.numero || 'º ' || m.rotulo as nome, count(*)::int as total from app.participacao c
+          join app.edicao x on x.id = c.edicao_id join app.modalidade m on m.valor = x.modalidade
+          where x.id <> ${id} group by x.id, x.numero, x.data_inicio, m.rotulo order by x.data_inicio desc nulls last, x.numero desc` : [],
       e, edicoes, ref,
       fotos: new Set((await tx`select app.pessoas_com_foto()::text as id`).map((x) => x.id as string)),
       referencia: ref ? await tx`select s.id, s.pessoa_id, p.nome, s.setor_id, t.nome as setor, s.funcao, s.status, s.motivo from app.servo s
@@ -115,6 +119,7 @@ export default async function Quadrante({ params, searchParams }: {
           <input name="autorizou" required minLength={3} maxLength={150} placeholder="Quem autorizou" className="input !w-64" /><button className="qd-btn qd-btn-ghost">Liberar e aplicar</button>
           <p className="w-full text-xs">A liberação vale para geladeira, liderança anterior e intervalo de 3 meses; neocampista não pode ser liberado.</p></form>)}</div>)}
     <div className={comparando ? "grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]" : ""}><div className="min-w-0">
+    {cadastrar && <ChamarEvangelizacao slug={slug} edicao={id} origens={d.origens as never} />}
     {d.setores.filter((setor) => !filtro || setor.id === filtro).map((setor) => {
       const todos = ativos.filter((s) => s.setor_id === setor.id).sort(compararServos);
       const lista = todos.filter((s) => !q || chave(s.nome).includes(chave(q)));
