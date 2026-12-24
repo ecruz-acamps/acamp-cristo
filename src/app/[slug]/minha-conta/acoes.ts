@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { db } from "@/lib/db";
+import { chavesValidas, endpointValido } from "@/lib/avisos.mjs";
 import { atualizarContato } from "@/lib/acompanhamento";
 import { emailLigado, enviarEmail, urlPublica } from "@/lib/email.mjs";
 import { cpfValido } from "@/lib/ficha-online.mjs";
@@ -99,4 +100,17 @@ export async function redefinir(slug: string, token: string, dados: FormData) {
   const [{ ok }] = await db()`select app.part_redefinir_usar(${slug}, ${resumo(token)}, ${await gerarHash(senha)}) as ok`;
   if (!ok) redirect(`/${slug}/minha-conta/redefinir/${token}?erro=link`);
   ir(slug, "?r=redefinida");
+}
+
+export async function ligarAvisos(slug: string, s: { endpoint: string; keys?: Record<string, string> }) {
+  const c = await eu(slug);
+  const endpoint = String(s?.endpoint ?? ""), p256dh = String(s?.keys?.p256dh ?? ""), auth = String(s?.keys?.auth ?? "");
+  if (!c || !endpointValido(endpoint) || !chavesValidas(p256dh, auth)) return false;
+  const [{ ok }] = await db()`select app.part_aviso_gravar(${slug}, ${c.sessao}, ${endpoint}, ${p256dh}, ${auth}) as ok`;
+  return ok as boolean;
+}
+
+export async function desligarAvisos(slug: string, endpoint: string) {
+  const c = await eu(slug);
+  if (c) await db()`select app.part_aviso_remover(${slug}, ${c.sessao}, ${String(endpoint).slice(0, 1000)})`;
 }

@@ -5,6 +5,10 @@ import { adminDoServidor, situacao } from "@/lib/atualizacao";
 import { Moldura } from "./menu";
 import { db } from "@/lib/db";
 
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  return { manifest: `/${(await params).slug}/app.webmanifest` };
+}
+
 export default async function Layout({ children, params }: { children: React.ReactNode; params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const a = await acessoSeLogado(slug);

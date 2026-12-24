@@ -25,7 +25,7 @@ export default async function Configuracoes({ params, searchParams }: {
     ocultas: await tx`select id, nome from app.pessoa where ocultar_export order by nome`,
     visiveis: await tx`select id, nome from app.pessoa where not ocultar_export order by nome`,
     perguntas: await tx`select id, ordem, titulo, tipo, obrigatoria, opcoes, permite_outra, ativa from app.pergunta_servir order by ativa desc, ordem, titulo`,
-    camp: (await tx`select nome, termos, termos_ficha, recusas_para_fim, casais_exige_campista, casais_exige_senior, casais_exige_certidao, conta_obrigatoria, cadastro_equipe, preferencia_edicoes, impressao_titulo, impressao_subtitulo, impressao_direita, mensagem_cartao, cor_principal, cor_destaque, left(md5(logo), 8) as logo_versao, encode(logo_impressao, 'base64') as logo_impressao from app.acampamento`)[0],
+    camp: (await tx`select nome, termos, termos_ficha, recusas_para_fim, casais_exige_campista, casais_exige_senior, casais_exige_certidao, conta_obrigatoria, cadastro_equipe, avisos_status, preferencia_edicoes, impressao_titulo, impressao_subtitulo, impressao_direita, mensagem_cartao, cor_principal, cor_destaque, left(md5(logo), 8) as logo_versao, encode(logo_impressao, 'base64') as logo_impressao from app.acampamento`)[0],
     modalidades: await tx`select valor, rotulo, idade_min, idade_max, ordem, ativa, sexo, regra from app.modalidade order by ordem, rotulo`,
     tribos: await tx`select id, nome, cor, ativa from app.tribo order by nome`,
     setores: await tx`select id, nome, ordem from app.setor order by ordem, nome`,
@@ -92,6 +92,7 @@ export default async function Configuracoes({ params, searchParams }: {
           <label className={rotulo}>Preferência do cônjuge: quantas edições seguintes vale (0 desliga)<input className="input mt-1 w-32" name="preferencia" type="number" min={0} max={10} required defaultValue={d.camp.preferencia_edicoes} /></label>
           <label className={marca}><input type="checkbox" name="conta_obrigatoria" defaultChecked={d.camp.conta_obrigatoria} /> Exigir conta do participante para fazer a pré-ficha</label>
           <label className={marca}><input type="checkbox" name="cadastro_equipe" defaultChecked={d.camp.cadastro_equipe} /> Deixar a equipe se cadastrar sozinha (um administrador libera depois; precisa de e-mail configurado)</label>
+          <label className={marca}><input type="checkbox" name="avisos_status" defaultChecked={d.camp.avisos_status} /> Avisar no celular o participante quando a situação da pré-ficha mudar (precisa de HTTPS)</label>
           <fieldset className="grid gap-1"><legend className="text-sm font-medium mb-1">Inscrição de Casais</legend>
             <label className={marca}><input type="checkbox" name="campista" defaultChecked={d.camp.casais_exige_campista} /> O cônjuge precisa já ser campista</label>
             <label className={marca}><input type="checkbox" name="senior" defaultChecked={d.camp.casais_exige_senior} /> Os dois precisam ter feito o Sênior</label>

@@ -4,9 +4,13 @@ import { db } from "@/lib/db";
 import { eu, SENHA_MIN } from "@/lib/participante";
 import { CampoFoto } from "../../foto-campo";
 import { Situacao } from "../situacao";
-import { criar, desistir, entrar, foto, sair, salvar, trocarSenha } from "./acoes";
+import { chavesPush } from "@/lib/avisos.mjs";
+import { criar, desistir, desligarAvisos, entrar, foto, ligarAvisos, sair, salvar, trocarSenha } from "./acoes";
+import { Avisos } from "./avisos";
 
-export const metadata = { robots: { index: false, follow: false } };
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  return { robots: { index: false, follow: false }, manifest: `/${(await params).slug}/app.webmanifest?p=1` };
+}
 
 const ERROS: Record<string, string> = {
   entrar: "CPF/e-mail ou senha incorretos. Depois de 5 erros, aguarde 15 minutos.",
@@ -49,6 +53,8 @@ export default async function MinhaConta({ params, searchParams }: {
 
   const [f] = c.acesso ? await db()`select * from app.acomp_ver(${slug}, ${c.acesso})` : [];
   const [{ temFoto }] = await db()`select app.part_foto(${slug}, ${c.sessao}) is not null as "temFoto"`;
+  const [{ avisos }] = await db()`select app.part_avisos_ligados(${slug}) as avisos`;
+  const chave = avisos ? (await chavesPush(db())).publica : null;
   const ativa = ["aguardando", "em_contato", "confirmado"].includes(c.status ?? "");
   return (<>
     <h1>{camp.nome}</h1>
@@ -64,6 +70,7 @@ export default async function MinhaConta({ params, searchParams }: {
       <form className="col" action={foto.bind(null, slug)}><CampoFoto rotulo={temFoto ? "Trocar a foto" : "Enviar uma foto (só a equipe vê)"} required /><button>Salvar foto</button></form>
       {temFoto && <form className="col" action={foto.bind(null, slug)}><button name="acao" value="remover">Remover foto</button></form>}
     </>)}
+    {chave && <Avisos chave={chave} ligar={ligarAvisos.bind(null, slug)} desligar={desligarAvisos.bind(null, slug)} />}
     <h2>Trocar senha</h2>
     <form className="col" action={trocarSenha.bind(null, slug)}>
       <label>Senha atual<input name="atual" type="password" required autoComplete="current-password" /></label>
