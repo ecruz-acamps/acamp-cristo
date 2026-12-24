@@ -44,6 +44,7 @@ export default async function Edicoes({ params, searchParams }: {
             <label className={rotulo}>Número<input name="numero" type="number" min={1} required className="input mt-1" /></label>
             <label className={rotulo}>Início<input name="inicio" type="date" className="input mt-1" /></label>
             <label className={rotulo}>Fim<input name="fim" type="date" className="input mt-1" /></label>
+            <label className="flex items-center gap-2 text-sm sm:col-span-4"><input type="checkbox" name="passada" /> Já aconteceu: criar encerrada, para registrar quem fez</label>
             <button className="btn-primary px-4 py-2 text-sm justify-self-start">Criar</button>
           </form>
         </div>

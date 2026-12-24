@@ -62,3 +62,28 @@ export async function reabrir(tx, a, edicaoId) {
   }
   return true;
 }
+
+/** Registra quem fez um acampamento já encerrado, qualquer que seja o status da ficha. */
+export async function registrarQuemFez(tx, a, edicaoId, fichaId, triboId) {
+  const [e] = await tx`select numero from app.edicao where id = ${edicaoId} and encerrada_em is not null for update`;
+  const [f] = e ? await tx`select id from app.pre_ficha where id = ${fichaId} for no key update` : [];
+  if (!f) return false;
+  const r = await tx`insert into app.participacao (acampamento_id, edicao_id, pre_ficha_id, tribo_id) values (${a}, ${edicaoId}, ${fichaId}, ${triboId})
+    on conflict do nothing`;
+  if (!r.count) return false;
+  await tx`update app.pre_ficha set status = 'participou', recusas_seguidas = 0 where id = ${fichaId}`;
+  await anotar(tx, a, fichaId, `Registrado(a) como quem fez a edição ${e.numero}`);
+  return true;
+}
+
+/** Desfaz um registro marcado por engano. Sem outro acampamento feito, a ficha volta a "confirmado". */
+export async function desfazerQuemFez(tx, a, edicaoId, fichaId) {
+  const [e] = await tx`select numero from app.edicao where id = ${edicaoId} and encerrada_em is not null for update`;
+  if (!e) return false;
+  const r = await tx`delete from app.participacao where edicao_id = ${edicaoId} and pre_ficha_id = ${fichaId}`;
+  if (!r.count) return false;
+  await tx`update app.pre_ficha set status = 'confirmado' where id = ${fichaId} and status = 'participou' and not exists (
+    select 1 from app.participacao p join app.edicao x on x.id = p.edicao_id where p.pre_ficha_id = ${fichaId} and x.encerrada_em is not null)`;
+  await anotar(tx, a, fichaId, `Registro na edição ${e.numero} removido`);
+  return true;
+}

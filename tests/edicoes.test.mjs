@@ -1,7 +1,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import postgres from "postgres";
-import { incluir, retirar, definirTribo, encerrar } from "../src/lib/edicoes.mjs";
+import { incluir, retirar, definirTribo, encerrar, registrarQuemFez, desfazerQuemFez } from "../src/lib/edicoes.mjs";
 
 const dono = postgres(process.env.DATABASE_ADMIN_URL, { max: 1, onnotice: () => {} });
 const app = postgres(process.env.DATABASE_URL, { max: 1 });
@@ -48,4 +48,15 @@ test("encerrar marca participação e trava a edição", async () => {
   assert.equal(await como((tx) => encerrar(tx, A, edicao)), true);
   assert.equal(await status(), "participou");
   assert.equal(await como((tx) => retirar(tx, A, edicao, ficha)), false);
+});
+test("registrar quem fez um acampamento antigo, e desfazer", async () => {
+  const [{ id: antiga }] = await dono`insert into app.edicao (acampamento_id, modalidade, numero, encerrada_em) values (${A}, 'juvenil', 99, now()) returning id`;
+  const [{ id: nova }] = await dono`insert into app.pre_ficha (acampamento_id, modalidade, nome_completo, data_nascimento, telefone, cidade, uf, dados, termos_aceitos)
+    values (${A}, 'juvenil', 'Antigo', '1990-01-01', '48977777777', 'X', 'SC', '{}', '[]') returning id`;
+  const st = async () => (await dono`select status from app.pre_ficha where id = ${nova}`)[0].status;
+  assert.equal(await como((tx) => registrarQuemFez(tx, A, antiga, nova, null)), true);
+  assert.equal(await st(), "participou");
+  assert.equal(await como((tx) => registrarQuemFez(tx, A, antiga, nova, null)), false);
+  assert.equal(await como((tx) => desfazerQuemFez(tx, A, antiga, nova)), true);
+  assert.equal(await st(), "confirmado");
 });

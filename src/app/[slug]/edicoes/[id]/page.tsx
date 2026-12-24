@@ -8,17 +8,22 @@ import { acao } from "../acoes";
 import { Aviso, Tabela, TD, Titulo } from "../../../ui";
 
 export default async function Edicao({ params, searchParams }: {
-  params: Promise<{ slug: string; id: string }>; searchParams: Promise<{ erro?: string }>;
+  params: Promise<{ slug: string; id: string }>; searchParams: Promise<{ erro?: string; q?: string; todas?: string }>;
 }) {
   const { slug, id } = await params;
-  const { erro } = await searchParams;
+  const { erro, q = "", todas } = await searchParams;
   const { contaId, acampamento, permissoes } = await exigirAcesso(slug, "prefichas.ver");
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const d = await noContexto(contaId, acampamento.id, async (tx) => {
     const [e] = await tx`select e.*, m.rotulo from app.edicao e join app.modalidade m on m.valor = e.modalidade where e.id = ${id}`;
     if (!e) return null;
+    const busca = `%${q.trim().slice(0, 80)}%`;
     return {
       e,
+      antigos: !e.encerrada_em || !q.trim() ? [] : await tx`select f.id, f.nome_completo as nome, f.cidade, f.uf, f.bairro, f.status from app.pre_ficha f
+        where (${!!todas} or f.modalidade = ${e.modalidade}) and not exists (select 1 from app.participacao x where x.edicao_id = ${id} and x.pre_ficha_id = f.id)
+          and concat_ws(' ', f.nome_completo, f.cidade, f.bairro, f.telefone) ilike ${busca}
+        order by f.nome_completo limit 50`,
       tribos: await tx`select id, nome, cor from app.tribo order by nome`,
       pessoas: await tx`select f.id, f.nome_completo as nome, f.dados->>'sexo' as sexo, f.status, p.tribo_id
         from app.participacao p join app.pre_ficha f on f.id = p.pre_ficha_id where p.edicao_id = ${id} order by f.nome_completo`,
@@ -63,10 +68,24 @@ export default async function Edicao({ params, searchParams }: {
                 <select key={p.tribo_id ?? ""} name="tribo" aria-label={`Tribo de ${p.nome}`} defaultValue={p.tribo_id ?? ""} className="text-xs border border-[var(--line)] rounded px-1 py-1 bg-[var(--card)]"><option value="">—</option>{d.tribos.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}</select>
                 <button className="text-xs font-semibold">OK</button></form>
             ) : d.tribos.find((t) => t.id === p.tribo_id)?.nome ?? "—"}</td>
-            <td className={`${TD} text-right`}>{editar && <form action={enviar}><input type="hidden" name="acao" value="retirar" /><input type="hidden" name="ficha" value={p.id} /><button className="text-sm text-[var(--signal)]">Retirar</button></form>}</td>
+            <td className={`${TD} text-right`}>{editar && <form action={enviar}><input type="hidden" name="acao" value="retirar" /><input type="hidden" name="ficha" value={p.id} /><button className="text-sm text-[var(--signal)]">Retirar</button></form>}
+              {d.e.encerrada_em && pode(permissoes, "prefichas.editar") && <form action={enviar}><input type="hidden" name="acao" value="desfazer" /><input type="hidden" name="ficha" value={p.id} /><button className="text-sm text-[var(--signal)]">Remover registro</button></form>}</td>
           </tr>
         ))}
       </Tabela>
+      {d.e.encerrada_em && pode(permissoes, "prefichas.editar") && (
+        <div className="card p-4 mb-4 space-y-3">
+          <h2 className="font-medium text-[var(--ink)]">Registrar quem fez</h2>
+          <form className="flex flex-wrap items-center gap-2 text-sm"><input name="q" defaultValue={q} placeholder="Nome, cidade, bairro ou telefone" aria-label="Buscar" required className="input w-full sm:w-80" />
+            <label className="flex items-center gap-1"><input type="checkbox" name="todas" value="1" defaultChecked={!!todas} /> outras modalidades</label><button className="btn-primary px-4 py-2">Buscar</button></form>
+          {d.antigos.map((f) => (
+            <form key={f.id} action={enviar} className="flex flex-wrap items-center gap-2 text-sm"><input type="hidden" name="acao" value="registrar" /><input type="hidden" name="ficha" value={f.id} />
+              <span className="min-w-60">{f.nome} <span className="text-xs text-[var(--ink-soft)]/70">{f.cidade}/{f.uf}{f.bairro ? ` · ${f.bairro}` : ""} · {(STATUS as Record<string, string>)[f.status]}</span></span>
+              <select name="tribo" aria-label={`Tribo de ${f.nome}`} className="input !w-40"><option value="">Sem tribo</option>{d.tribos.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}</select>
+              <button className="btn-link">Fez</button></form>
+          ))}
+          {q.trim() && !d.antigos.length && <p className="text-sm text-[var(--ink-soft)]/70">Nenhuma ficha encontrada.</p>}
+        </div>)}
       {editar && (<>
         <div className="card p-4 mb-4">
           <h2 className="font-medium text-[var(--ink)] mb-2">Incluir pessoa</h2>

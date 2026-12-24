@@ -2,7 +2,7 @@
 import { redirect } from "next/navigation";
 import { exigirAcesso } from "@/lib/auth";
 import { noContexto } from "@/lib/db";
-import { definirTribo, encerrar, incluir, reabrir, retirar } from "@/lib/edicoes.mjs";
+import { definirTribo, desfazerQuemFez, encerrar, incluir, reabrir, registrarQuemFez, retirar } from "@/lib/edicoes.mjs";
 import { moverMissao } from "@/lib/missoes.mjs";
 
 export async function criar(slug: string, dados: FormData) {
@@ -10,8 +10,8 @@ export async function criar(slug: string, dados: FormData) {
   const t = (k: string) => String(dados.get(k) ?? "");
   let ok = true;
   try {
-    await noContexto(contaId, acampamento.id, (tx) => tx`insert into app.edicao (acampamento_id, modalidade, numero, data_inicio, data_fim)
-      values (${acampamento.id}, ${t("modalidade")}, ${Number(t("numero"))}, ${t("inicio") || null}, ${t("fim") || null})`);
+    await noContexto(contaId, acampamento.id, (tx) => tx`insert into app.edicao (acampamento_id, modalidade, numero, data_inicio, data_fim, encerrada_em)
+      values (${acampamento.id}, ${t("modalidade")}, ${Number(t("numero"))}, ${t("inicio") || null}, ${t("fim") || null}, ${dados.has("passada") ? new Date() : null})`);
   } catch { ok = false; }
   redirect(`/${slug}/edicoes${ok ? "" : "?erro=1"}`);
 }
@@ -24,6 +24,8 @@ export async function acao(slug: string, edicaoId: string, dados: FormData) {
     ok = await noContexto(contaId, a, async (tx) => {
       let feito = false;
       if (tipo === "incluir") feito = await incluir(tx, a, edicaoId, ficha);
+      else if (tipo === "registrar") feito = await registrarQuemFez(tx, a, edicaoId, ficha, String(dados.get("tribo") ?? "") || null);
+      else if (tipo === "desfazer") feito = await desfazerQuemFez(tx, a, edicaoId, ficha);
       else if (tipo === "retirar") feito = await retirar(tx, a, edicaoId, ficha);
       else if (tipo === "tribo") feito = await definirTribo(tx, edicaoId, ficha, String(dados.get("tribo")) || null);
       else if (tipo === "encerrar" && dados.get("confirmo") === "on") feito = await encerrar(tx, a, edicaoId);
