@@ -46,6 +46,13 @@ export async function acao(slug: string, edicaoId: string, dados: FormData) {
         barrada = pessoa;
         if (pessoa) feito = (await tx`insert into app.servo (acampamento_id, edicao_id, pessoa_id, setor_id, funcao)
           values (${a}, ${edicaoId}, ${pessoa}, ${t("setor")}, ${t("funcao")})`).count;
+      } else if (tipo === "integrantes" && editar) {
+        // mantém coordenadores, auxiliares, apoio e o histórico de quem disse não ou desistiu
+        const apagados = (await tx`delete from app.servo where edicao_id = ${edicaoId} and setor_id = ${t("setor")}
+          and funcao = 'INTEGRANTE' and status = 'ATIVO'`).count;
+        if (apagados) await tx`insert into app.auditoria (acampamento_id, conta_id, acao, detalhe)
+          values (${a}, ${contaId}, 'servos.excluir_integrantes', ${tx.json({ edicao: edicaoId, setor: t("setor"), quantidade: apagados })})`;
+        feito = apagados;
       } else if (tipo === "cargo" && editar) {
         feito = (await tx`update app.servo set setor_id = ${t("setor")}, funcao = ${t("funcao")} where id = ${id} and edicao_id = ${edicaoId}`).count;
       } else if (tipo === "retirar" && editar) {

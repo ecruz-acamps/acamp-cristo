@@ -60,3 +60,13 @@ test("registrar quem fez um acampamento antigo, e desfazer", async () => {
   assert.equal(await como((tx) => desfazerQuemFez(tx, A, antiga, nova)), true);
   assert.equal(await st(), "confirmado");
 });
+test("apagar preenchimento: só cartão enviado ou devolvido volta em branco", async () => {
+  const [{ id: n }] = await dono`insert into app.nucleo (acampamento_id, nome) values (${A}, 'Centro') returning id`;
+  const [{ id: e }] = await dono`insert into app.edicao (acampamento_id, modalidade, numero) values (${A}, 'juvenil', 100) returning id`;
+  const [{ id: c }] = await dono`insert into app.ficha_online (acampamento_id, edicao_id, numero, nucleo_id, contra_senha, status, dados)
+    values (${A}, ${e}, 1, ${n}, 'abc', 'ENVIADA', '{}') returning id`;
+  const limpar = async () => (await como((tx) => tx`select app.ficha_limpar(${c}) as ok`))[0].ok;
+  assert.equal(await limpar(), true);
+  assert.equal((await dono`select status from app.ficha_online where id = ${c}`)[0].status, "DISPONIVEL");
+  assert.equal(await limpar(), false);
+});

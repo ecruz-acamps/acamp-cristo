@@ -168,6 +168,11 @@ export default async function Quadrante({ params, searchParams }: {
             </div>
           </div>
         )}
+        {editar && todos.some((s) => s.funcao === "INTEGRANTE") && (
+          <details className="border-t border-[#eef0f5] px-4 py-2 text-xs"><summary className="cursor-pointer text-[#8a92a8]">Excluir integrantes</summary>
+            <form action={enviar} className="mt-2 flex flex-wrap items-center gap-2"><input type="hidden" name="acao" value="integrantes" /><input type="hidden" name="setor" value={setor.id} />
+              <label className="flex items-center gap-2"><input type="checkbox" required /> Excluir os {todos.filter((s) => s.funcao === "INTEGRANTE").length} integrantes deste setor. Coordenadores, auxiliares e apoio ficam. Não dá para desfazer.</label>
+              <button className="qd-btn qd-btn-ghost text-signal">Excluir</button></form></details>)}
       </SetorCard></Destino>);
     })}
     {fora.length > 0 && (<div className="card mt-6 px-4 py-3"><p className="text-sm font-medium text-ink">Disseram não ou desistiram ({fora.length})</p>

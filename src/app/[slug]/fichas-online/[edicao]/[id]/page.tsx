@@ -82,6 +82,10 @@ export default async function Ficha({ params, searchParams }: {
             <form className="space-y-2" action={botao}>{oculto("devolver")}<label className="block text-xs text-[var(--ink-soft)]/70 space-y-1">O que precisa corrigir<input name="motivo" required maxLength={500} className="input text-sm w-full" /></label><button className="qd-btn-ghost text-sm">Devolver</button></form></div>)}
           {f.status !== "APROVADA" && (<div className="card p-4 flex flex-wrap items-center gap-3 text-sm"><span>Contra-senha: <code className="font-mono font-bold">{formatarSenha(f.contra_senha)}</code></span>
             <form action={botao}>{oculto("senha")}<button className="qd-btn-ghost text-sm">Trocar contra-senha (cartão perdido)</button></form></div>)}
+          {(f.status === "ENVIADA" || f.status === "DEVOLVIDA") && !f.na_edicao && (
+            <details className="card p-4 text-sm"><summary className="cursor-pointer text-[var(--signal)]">Apagar o preenchimento</summary>
+              <form className="mt-2 space-y-2" action={botao}>{oculto("limpar")}<p>Para teste ou envio por engano: os dados e a selfie somem, sem registrar desistência. O cartão volta em branco, com o mesmo número e contra-senha.</p>
+                <label className="flex items-center gap-2"><input type="checkbox" required /> Confirmo</label><button className="btn-danger-link">Apagar</button></form></details>)}
           {f.na_edicao ? <p className="text-sm"><Link href={`/${slug}/fichas/${edicao}`} className="btn-link">Desistência depois de aprovada: em Fichas dos neocampistas</Link> (quem edita pré-fichas).</p>
             : f.status === "DISPONIVEL"
             ? <form action={botao}>{oculto("excluir")}<button className="btn-danger-link">Excluir este cartão</button></form>

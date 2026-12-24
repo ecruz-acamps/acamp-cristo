@@ -36,6 +36,8 @@ export async function acao(slug: string, edicaoId: string, dados: FormData) {
       } else if (tipo === "excluir") {
         const n = await tx`delete from app.ficha_online where id = ${id} and edicao_id = ${edicaoId} and status = 'DISPONIVEL'`;
         if (n.count) r = "ok";
+      } else if (tipo === "limpar") {
+        if (gestor && (await tx`select app.ficha_limpar(${id}) as ok`)[0].ok) r = "ok";
       } else if (tipo === "senha") {
         const n = await tx`update app.ficha_online set contra_senha = ${contraSenha(randomInt)} where id = ${id} and status <> 'APROVADA'`;
         if (n.count) r = "ok";
