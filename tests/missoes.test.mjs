@@ -60,9 +60,10 @@ test("cartão online volta a não preenchido quando a pessoa sai da missão", as
   assert.deepEqual({ ...depois }, { status: "DISPONIVEL", contra_senha: "ABCD1234", dados: null, pre_ficha_id: null });
 });
 
-test("encerrar e reabrir: só o administrador geral reabre, e o status volta", async () => {
+test("encerrar e reabrir: só o administrador, e o status volta", async () => {
   await como(admin, (tx) => incluir(tx, camp, ed[1], ficha));
-  assert.equal(await como(restrito, (tx) => encerrar(tx, camp, ed[1])), true);
+  await assert.rejects(como(restrito, (tx) => encerrar(tx, camp, ed[1])), /Só o administrador/);
+  assert.equal(await como(admin, (tx) => encerrar(tx, camp, ed[1])), true);
   await assert.rejects(como(restrito, (tx) => reabrir(tx, camp, ed[1])), /administrador geral/);
   assert.equal(await como(admin, (tx) => reabrir(tx, camp, ed[1])), true);
   const [f] = await dono`select status from app.pre_ficha where id = ${ficha}`;

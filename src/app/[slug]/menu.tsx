@@ -30,6 +30,7 @@ const NAV: [string, string, string, boolean, string[]][] = [
   ["camisetas-neocampistas", "Camisetas neocampistas", "shirt", true, ["prefichas.ver"]],
   ["relatorio-coordenacao", "Coordenação", "crown", false, ["*"]],
   ["cruzamentos", "Cruzamentos", "users", false, ["prefichas.ver"]],
+  ["nunca-serviram", "Nunca serviram", "users", false, ["prefichas.ver"]],
   ["geladeira", "Geladeira", "shield", false, ["*"]],
   ["estatisticas", "Estatísticas", "chart", false, ["*"]],
   ["prefichas", "Pré-fichas", "inbox", false, ["prefichas.ver", "prefichas.nucleo"]],

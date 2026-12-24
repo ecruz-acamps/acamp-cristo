@@ -179,6 +179,12 @@ Em `/<acampamento>/minha-conta`: criar conta (CPF, e-mail e senha), fazer a pré
 
 No detalhe da ficha online, **PDF da ficha** gera o A4 com selfie, respostas, responsáveis e termos aceitos.
 
+## Importar pré-fichas, Nunca serviram e excluir edição
+
+- **Importar planilha** (botão na fila, só administrador): CSV ou Excel, com modelo para baixar. Primeiro confere e mostra o que entra; grava só depois de confirmar, e o lote pode ser desfeito. Não cria conta de participante para quem foi importado.
+- **Nunca serviram** (menu): quem foi campista e nunca serviu até uma missão ser encerrada.
+- **Encerrar** e **excluir** edição são só do administrador. Excluir pede o número da edição e não tem volta.
+
 ## Testes
 
 Use um banco descartável já migrado e rode `npm test` com `DATABASE_ADMIN_URL` e `DATABASE_URL`.

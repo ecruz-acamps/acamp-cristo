@@ -17,7 +17,7 @@ export async function criar(slug: string, dados: FormData) {
 }
 
 export async function acao(slug: string, edicaoId: string, dados: FormData) {
-  const { contaId, acampamento } = await exigirAcesso(slug, "prefichas.editar");
+  const { contaId, acampamento } = await exigirAcesso(slug, String(dados.get("acao")) === "encerrar" ? "*" : "prefichas.editar");
   const tipo = String(dados.get("acao")), ficha = String(dados.get("ficha") ?? ""), a = acampamento.id;
   let ok = false, trava = false;
   try {
@@ -43,4 +43,21 @@ export async function mover(slug: string, dados: FormData) {
   const id = String(dados.get("id") ?? ""), passo = Number(dados.get("passo"));
   if (/^[0-9a-f-]{36}$/.test(id)) await noContexto(contaId, acampamento.id, (tx) => moverMissao(tx, id, passo));
   redirect(`/${slug}/edicoes`);
+}
+
+export async function excluir(slug: string, edicaoId: string, dados: FormData) {
+  const { contaId, acampamento } = await exigirAcesso(slug, "*");
+  const a = acampamento.id;
+  let ok = false, numeroErrado = false;
+  if (/^[0-9a-f-]{36}$/.test(edicaoId)) ok = await noContexto(contaId, a, async (tx) => {
+    const [e] = await tx`select numero, modalidade from app.edicao where id = ${edicaoId}`;
+    // confirmação: o número da edição, digitado
+    if (!e) return false;
+    if (String(dados.get("numero")).trim() !== String(e.numero)) { numeroErrado = true; return false; }
+    const [{ feito }] = await tx`select app.edicao_excluir(${edicaoId}) as feito`;
+    if (feito) await tx`insert into app.auditoria (acampamento_id, conta_id, acao, detalhe)
+      values (${a}, ${contaId}, 'edicao.excluir', ${tx.json({ edicao: edicaoId, numero: e.numero, modalidade: e.modalidade })})`;
+    return feito as boolean;
+  });
+  redirect(ok ? `/${slug}/edicoes` : `/${slug}/edicoes/${edicaoId}?erro=${numeroErrado ? "numero" : "1"}`);
 }

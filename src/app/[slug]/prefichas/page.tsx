@@ -3,6 +3,7 @@ import Link from "next/link";
 import { exigirAcesso } from "@/lib/auth";
 import { noContexto } from "@/lib/db";
 import { carregarFila, filtrarFila, repetidas } from "@/lib/fila-lista.mjs";
+import { pode } from "@/lib/permissoes.mjs";
 import { STATUS } from "@/lib/prefichas.mjs";
 import { Abas, TD, Titulo } from "../../ui";
 
@@ -18,7 +19,7 @@ export default async function Fila({ params, searchParams }: {
   const sp = await searchParams;
   const filtro = { q: String(sp.q ?? "").slice(0, 100), status: sp.status ?? "fila", modalidade: sp.modalidade ?? "",
     cidade: sp.cidade ?? "", bairro: sp.bairro ?? "", ordem: sp.ordem ?? "", preferencia: sp.preferencia ?? "" };
-  const { contaId, acampamento } = await exigirAcesso(slug, ["prefichas.ver", "prefichas.nucleo"]);
+  const { contaId, acampamento, permissoes } = await exigirAcesso(slug, ["prefichas.ver", "prefichas.nucleo"]);
   const d = await noContexto(contaId, acampamento.id, async (tx) => ({
     linhas: await carregarFila(tx),
     modalidades: await tx`select valor, rotulo from app.modalidade order by ordem, rotulo`,
@@ -32,6 +33,7 @@ export default async function Fila({ params, searchParams }: {
   return (
     <div data-tela>
       <Titulo texto="Fila de espera" sub={`${naFila.length} pessoa(s) aguardando · ordem de entrada na fila`}>
+        {pode(permissoes, "*") && <Link href={`/${slug}/importacao`} className="qd-btn qd-btn-ghost text-sm">Importar planilha</Link>}
         <Link href={`/${slug}/prefichas/resumo`} className="qd-btn qd-btn-ghost text-sm">Resumo por cidade</Link>
         <Link href={`/${slug}/prefichas/revisar`} className="qd-btn qd-btn-ghost text-sm">Revisar modalidade</Link>
         <a href={`/${slug}/prefichas/exportar?${consulta({})}`} className="qd-btn qd-btn-ghost text-sm">Exportar CSV</a>

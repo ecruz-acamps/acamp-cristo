@@ -4,7 +4,7 @@ import { exigirAcesso } from "@/lib/auth";
 import { noContexto } from "@/lib/db";
 import { pode } from "@/lib/permissoes.mjs";
 import { STATUS } from "@/lib/prefichas.mjs";
-import { acao } from "../acoes";
+import { acao, excluir } from "../acoes";
 import { Aviso, Tabela, TD, Titulo } from "../../../ui";
 
 export default async function Edicao({ params, searchParams }: {
@@ -46,7 +46,7 @@ export default async function Edicao({ params, searchParams }: {
         <Link href={`/${slug}/tribos/${id}`} className="qd-btn qd-btn-ghost text-sm">Sorteio, líderes e travas</Link>
         <Link href={`/${slug}/fichas/${id}`} className="qd-btn qd-btn-ghost text-sm">Fichas</Link>
       </Titulo>
-      {erro && <Aviso erro>{erro === "trava" ? "Trava de separação: há alguém nessa tribo de quem a pessoa deve ficar separada." : "Não foi possível aplicar. Atualize a página e confira."}</Aviso>}
+      {erro && <Aviso erro>{erro === "trava" ? "Trava de separação: há alguém nessa tribo de quem a pessoa deve ficar separada." : erro === "numero" ? "O número digitado não confere. A edição não foi excluída." : "Não foi possível aplicar. Atualize a página e confira."}</Aviso>}
       <div className="flex flex-wrap gap-2 mb-6 text-sm">
         {d.tribos.map((t) => <span key={t.id} className="card px-3 py-2 flex items-center gap-2"><span className="inline-block h-3 w-3 rounded-full" style={{ background: t.cor }} />{t.nome}: {contar(d.pessoas.filter((p) => p.tribo_id === t.id))}</span>)}
         <span className="card px-3 py-2">Sem tribo: {contar(d.pessoas.filter((p) => !p.tribo_id))}</span>
@@ -94,13 +94,25 @@ export default async function Edicao({ params, searchParams }: {
               <option key={c.id} value={c.id}>{c.preferencia ? "★ " : ""}{c.nome} — {(STATUS as Record<string, string>)[c.status]}{c.posicao ? ` (${c.posicao}º da fila)` : ""}</option>)}</select>
             <button className="btn-primary px-4 py-2 text-sm">Incluir</button></form>
         </div>
+        {pode(permissoes, "*") && (
         <details className="card p-4">
           <summary className="cursor-pointer text-sm font-medium text-[var(--signal)]">Encerrar edição</summary>
           <form className="mt-3 space-y-3" action={enviar}><input type="hidden" name="acao" value="encerrar" />
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="confirmo" required /> Todos os confirmados passam a “Já participou”. Só o administrador geral consegue reabrir.</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="confirmo" required /> Todos os confirmados passam a “Já participou”. Só o administrador consegue reabrir.</label>
             <button className="btn-primary px-4 py-2 text-sm">Encerrar</button></form>
         </details>
+        )}
       </>)}
+      {pode(permissoes, "*") && (
+        <details className="card p-4 mt-4">
+          <summary className="cursor-pointer text-sm font-medium text-[var(--signal)]">Excluir edição</summary>
+          <form className="mt-3 space-y-3" action={excluir.bind(null, slug, id)}>
+            <p className="text-sm">Use só para uma edição criada por engano. Apaga o quadrante, as tribos, as fichas online e os pagamentos dela. As pessoas e as pré-fichas ficam: quem estava {d.e.encerrada_em ? "como “Já participou” volta a “Confirmado”" : "confirmado volta para a fila"}. Não dá para desfazer.</p>
+            <label className="block text-sm">Para confirmar, digite o número da edição ({d.e.numero}):
+              <input name="numero" required inputMode="numeric" autoComplete="off" className="input ml-2 w-24" /></label>
+            <button className="btn-primary px-4 py-2 text-sm">Excluir definitivamente</button></form>
+        </details>
+      )}
     </div>
   );
 }
