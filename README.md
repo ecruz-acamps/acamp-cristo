@@ -151,7 +151,11 @@ Ligue em Configurações → Geral. O participante ativa em **Minha conta**; o a
 
 ## Não veio dos sistemas antigos
 
-- Alta disponibilidade (segundo servidor) e tela de licença.
+- Tela de licença.
+
+## Alta disponibilidade
+
+Segundo servidor com troca automática: veja [docs/alta-disponibilidade.md](docs/alta-disponibilidade.md).
 
 ## Aparência, ordem e mensagem do cartão
 

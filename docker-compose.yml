@@ -38,6 +38,15 @@ services:
       - ./atualizacao/status:/app/atualizacao/status:ro
     ports: ["${APP_BIND:-127.0.0.1}:4005:4005"]
     depends_on: { migrar: { condition: service_completed_successfully } }
+  # só liga na alta disponibilidade (acamp-ha), no servidor que estiver ativo
+  tunel:
+    image: cloudflare/cloudflared:latest
+    profiles: [tunel]
+    restart: unless-stopped
+    network_mode: host
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
   backup:
     image: postgres:16
     restart: unless-stopped

@@ -4,6 +4,8 @@ import Link from "next/link";
 import { contaDaSessao, exigirAcesso } from "@/lib/auth";
 import { adminDoServidor, situacao } from "@/lib/atualizacao";
 import { Atualizar } from "./atualizar";
+import { AltaDisponibilidade } from "./alta-disponibilidade";
+import { situacaoHa } from "@/lib/alta-disponibilidade";
 import { noContexto } from "@/lib/db";
 import { acao } from "./acoes";
 import { acaoCartao, acaoMarca } from "./marca-acoes";
@@ -31,7 +33,7 @@ export default async function Configuracoes({ params, searchParams }: {
     setores: await tx`select id, nome, ordem from app.setor order by ordem, nome`,
   }));
   const enviar = acao.bind(null, slug);
-  const abas = adminDoServidor((await contaDaSessao()).email) ? [...ABAS, ["atualizacao", "Atualização"]] : ABAS;
+  const abas = adminDoServidor((await contaDaSessao()).email) ? [...ABAS, ["atualizacao", "Atualização"], ["ha", "Alta disponibilidade"]] : ABAS;
   const aba = abas.find(([id]) => id === pedida)?.[0] ?? "geral";
   const salvar = "btn-primary px-4 py-2 text-sm", mini = "btn-link px-3 text-sm", perigo = "text-sm text-[var(--signal)] px-2";
   const rotulo = "block text-sm font-medium", nota = "text-sm text-[var(--ink-soft)]/80 mb-3", marca = "flex items-center gap-2 text-sm";
@@ -137,6 +139,7 @@ export default async function Configuracoes({ params, searchParams }: {
       )}
 
       {aba === "atualizacao" && <Atualizar slug={slug} inicial={await situacao()} />}
+      {aba === "ha" && <AltaDisponibilidade slug={slug} inicial={await situacaoHa()} />}
 
       {aba === "perguntas" && (<>
         <p className={nota}>Nome, CPF, celular, casamento e disponibilidade são sempre perguntados. Nas perguntas de escolha, uma opção por linha.</p>

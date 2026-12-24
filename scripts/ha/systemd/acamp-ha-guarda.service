@@ -1,0 +1,13 @@
+[Unit]
+Description=Acamp Cristo: guarda da chave do ativo (com a testemunha)
+Wants=network-online.target
+After=network-online.target acamp-ha-boot.service acamp-etcd.service
+
+[Service]
+Environment=HOME=/root
+ExecStart=/usr/local/sbin/acamp-ha guarda
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

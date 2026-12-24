@@ -1,0 +1,14 @@
+[Unit]
+Description=Acamp Cristo: decide o papel no boot (nunca dois ativos)
+Wants=network-online.target
+After=network-online.target docker.service ssh.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/acamp-ha boot
+TimeoutStartSec=600
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

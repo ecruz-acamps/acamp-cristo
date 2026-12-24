@@ -1,0 +1,1132 @@
+#!/usr/bin/env bash
+# =====================================================================================================================
+#  acamp-ha — alta disponibilidade ativo-reserva do Acamp Cristo
+#
+#  Dois servidores em locais diferentes, ligados pela VPN, e uma testemunha num terceiro lugar.
+#    ATIVO    banco principal, sistema, backup e túnel Cloudflare no ar
+#    RESERVA  só o banco, recebendo a réplica contínua do PostgreSQL; sistema e túnel parados
+#  Papel, sinal de vida, .env e pedidos passam por SFTP pela VPN (usuário acampha, preso numa pasta).
+#  A réplica é a do próprio PostgreSQL (porta HA_PG_PORTA, usuário replicador, só do IP do outro servidor).
+#  Testemunha (etcd nos três): o ativo é quem segura a chave /acamp/ativo. Só quem tem 2 dos 3 votos a pega,
+#  então nunca há dois ativos. Sem a testemunha a troca é manual: `acamp-ha promover` na reserva.
+#
+#  Comandos (como root): acamp-ha ajuda
+# =====================================================================================================================
+set -uo pipefail
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+# ---------- caminhos (os testes trocam por variáveis de ambiente) ----------
+HA_ETC="${HA_ETC:-/etc/acamp-ha}"                       # papel, ha.conf, chave, estado do vigia
+HA_CHROOT="${HA_CHROOT:-/var/lib/acamp-ha/canal}"       # a pasta que o outro servidor enxerga pelo SFTP
+HA_APP="${HA_APP:-$(cat "$HA_ETC/pasta" 2>/dev/null)}"  # a pasta do sistema (gravada pelo instalar.sh)
+HA_SFTP_USUARIO="${HA_SFTP_USUARIO:-acampha}"
+HA_LOG="${HA_LOG:-/var/log/acamp-ha.log}"
+HA_PG_PORTA="${HA_PG_PORTA:-5433}"
+HA_APP_URL="${HA_APP_URL:-http://127.0.0.1:4005/api/saude}"
+HA_SIMULAR="${HA_SIMULAR:-}"                            # testes: PostgreSQL local no lugar do Docker e do systemd
+SFTP="${SFTP:-sftp}"
+
+CONF="$HA_ETC/ha.conf"
+CHAVE="$HA_ETC/id_ed25519"
+ENTRADA="$HA_CHROOT/acamp"      # onde o outro escreve
+STATUS="$HA_APP/atualizacao/status"   # o que a tela mostra (a aplicação só lê)
+PEDIDO="$HA_APP/atualizacao/pedido"   # o que a tela pede (a aplicação escreve: nunca confiar)
+ESTADO="$HA_ETC/estado"
+
+AVISO_APOS_SEG=180      # outro fora do ar há 3 min sem troca automática: avisa
+AVISO_REPETE_SEG=900    # e repete a cada 15 min
+SINAL_ANTES_SEG=120     # só assume sozinho se a réplica estava em dia quando o ativo sumiu
+REPLICA_ATRASO_SEG=300  # réplica parada há 5 min: avisa
+REFAZER_REPLICA_SEG=600 # réplica parada há 10 min com o ativo alcançável: a reserva copia o banco de novo
+CONFIRMA_IDADE_SEG=60   # promover com réplica mais velha que isto pede confirmação
+ATUALIZAR_REPETE_SEG=3600
+ALTERNAR_VALIDO_SEG=300
+ALTERNAR_RETOMAR_SEG=900
+
+# ---------- utilidades ----------
+agora() { date +%s; }
+registrar() {
+  mkdir -p "$(dirname "$HA_LOG")" 2>/dev/null
+  echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >> "$HA_LOG" 2>/dev/null || true
+}
+diz() { echo "$*"; registrar "$*"; }
+falha() { echo "✗ $*" >&2; registrar "ERRO: $*"; exit 1; }
+idade() { [ -e "$1" ] && echo $(( $(agora) - $(stat -c %Y "$1") )); }
+
+carregar_conf() {
+  [ -r "$CONF" ] || falha "Este servidor ainda não foi configurado. Rode: acamp-ha configurar (veja: acamp-ha ajuda)"
+  # shellcheck disable=SC1090
+  . "$CONF"
+  : "${OUTRO_IP:?OUTRO_IP faltando em $CONF}" "${ESTE_NOME:=este servidor}" "${OUTRO_NOME:=o outro servidor}" "${SSH_PORTA:=22}"
+}
+
+# lê uma variável do .env sem executá-lo
+env_ler() { local arq="${2:-$HA_APP/.env}"; sed -n "s/^$1=//p" "$arq" 2>/dev/null | tail -n 1 | sed 's/^"\(.*\)"$/\1/; s/^'\''\(.*\)'\''$/\1/'; }
+
+papel() { cat "$HA_ETC/papel" 2>/dev/null || echo "sem-papel"; }
+gravar_papel() {
+  install -d -m 755 "$HA_ETC" "$HA_CHROOT"
+  printf '%s\n' "$1" > "$HA_ETC/papel.novo" && mv "$HA_ETC/papel.novo" "$HA_ETC/papel"
+  printf '%s\n' "$1" > "$HA_CHROOT/papel.novo" && chmod 644 "$HA_CHROOT/papel.novo" && mv "$HA_CHROOT/papel.novo" "$HA_CHROOT/papel"
+  # sem testemunha, se os dois se acharem ativos, fica o promovido por último
+  if [ "$1" = ativo ]; then agora > "$HA_CHROOT/promovido-em"; chmod 644 "$HA_CHROOT/promovido-em"; fi
+  registrar "papel = $1"
+}
+
+versao_local() {
+  local v; v=$(head -n 1 "$STATUS/versao" 2>/dev/null)
+  [ -n "$v" ] || v=$(git -c safe.directory="$HA_APP" -C "$HA_APP" rev-parse HEAD 2>/dev/null)
+  echo "${v:-?}"
+}
+atualizando() { [ "$(cat "$STATUS/estado" 2>/dev/null)" = rodando ]; }
+
+# ---------- banco e serviços ----------
+if [ -z "$HA_SIMULAR" ]; then
+  compose() { (cd "$HA_APP" && docker compose "$@" 9>&-); }
+  sql() { compose exec -T db psql -U postgres -d acamp -v ON_ERROR_STOP=1 -Atqc "$1" 2>/dev/null </dev/null; }
+  banco_ligar() {
+    compose up -d --no-deps db >/dev/null 2>&1 || return 1
+    local i; for i in $(seq 1 60); do sql 'select 1' >/dev/null && return 0; sleep 2; done; return 1
+  }
+  banco_parar() { compose stop -t 60 db >/dev/null 2>&1; }
+  banco_dump() { compose exec -T db pg_dump -U postgres -Fc acamp </dev/null; }
+  banco_gravar_hba() { compose exec -T -u postgres db bash -c 'cat > "$PGDATA/pg_hba.conf"'; }
+  # copia o banco do outro para uma subpasta e só troca se a cópia terminar inteira
+  banco_clonar() { # senha
+    PGPASSWORD="$1" compose run --rm --no-deps -T -u postgres -e PGPASSWORD --entrypoint bash db -c '
+      set -e; d=/var/lib/postgresql/data; rm -rf "$d/_novo"
+      pg_basebackup -h "$1" -p "$2" -U replicador -D "$d/_novo" -X stream -R -S acamp_reserva -c fast
+      find "$d" -mindepth 1 -maxdepth 1 ! -name _novo -exec rm -rf {} +
+      shopt -s dotglob; mv "$d/_novo"/* "$d"/; rmdir "$d/_novo"; chmod 700 "$d"' _ "$OUTRO_IP" "$HA_PG_PORTA" </dev/null >> "$HA_LOG" 2>&1
+  }
+  # publica o banco para o outro servidor (o pg_hba é quem limita) e tira o religamento automático: quem decide o que
+  # sobe é o acamp-ha, para um servidor que volta de uma queda nunca se achar ativo sozinho
+  gravar_override() {
+    local arq="$HA_APP/docker-compose.override.yml"
+    if [ -e "$arq" ] && ! grep -q '^# gerado pelo acamp-ha' "$arq"; then falha "Já existe um $arq que não é do acamp-ha: junte-o ao docker-compose.yml antes."; fi
+    cat > "$arq" <<YML
+# gerado pelo acamp-ha (não editar): réplica do banco e religamento controlado pela alta disponibilidade
+services:
+  db:
+    ports: ["0.0.0.0:$HA_PG_PORTA:5432"]
+  migrar:
+    restart: "no"
+  app:
+    restart: "no"
+  backup:
+    restart: "no"
+  tunel:
+    restart: "no"
+YML
+  }
+  tunel_do_compose() { [ -n "$(env_ler CLOUDFLARE_TUNNEL_TOKEN)" ]; }
+  tunel_do_sistema() { systemctl list-unit-files cloudflared.service 2>/dev/null | grep -q '^cloudflared\.service'; }
+  servico_ativo() {
+    case "$1" in
+      app) [ -n "$(compose ps -q --status running app 2>/dev/null)" ] ;;
+      tunel) if tunel_do_compose; then [ -n "$(compose --profile tunel ps -q --status running tunel 2>/dev/null)" ]
+             elif tunel_do_sistema; then systemctl is-active --quiet cloudflared; else return 1; fi ;;
+      etcd) systemctl is-active --quiet acamp-etcd ;;
+      guarda) systemctl is-active --quiet acamp-ha-guarda ;;
+    esac
+  }
+  servico_iniciar() {
+    case "$1" in
+      app) compose up -d app backup >> "$HA_LOG" 2>&1 ;;
+      tunel) if tunel_do_compose; then compose --profile tunel up -d --no-deps tunel >> "$HA_LOG" 2>&1
+             elif tunel_do_sistema; then systemctl start cloudflared; else return 1; fi ;;
+      etcd) systemctl enable --now acamp-etcd >/dev/null 2>&1 ;;
+      guarda) systemctl enable --now acamp-ha-guarda >/dev/null 2>&1 ;;
+    esac
+  }
+  servico_parar() {
+    case "$1" in
+      app) compose stop app backup >/dev/null 2>&1; compose rm -sf migrar >/dev/null 2>&1; true ;;
+      tunel) tunel_do_compose && compose --profile tunel stop tunel >/dev/null 2>&1
+             tunel_do_sistema && systemctl stop cloudflared >/dev/null 2>&1; true ;;
+      etcd) systemctl disable --now acamp-etcd >/dev/null 2>&1; true ;;
+      guarda) systemctl disable --now acamp-ha-guarda >/dev/null 2>&1; true ;;
+    esac
+  }
+else
+  # testes: um PostgreSQL por "servidor" (HA_SIM_PGDATA, ouvindo em HA_SIM_IP) e processos com pidfile
+  PGBIN="${PGBIN:-/usr/lib/postgresql/16/bin}"
+  pg() { runuser -u postgres -- "$@" 9>&-; }
+  sql() { pg psql -h "/tmp/ha-sock-$HA_SIM_IP" -p "$HA_PG_PORTA" -U postgres -d acamp -v ON_ERROR_STOP=1 -Atqc "$1" 2>/dev/null; }
+  banco_ligar() { sql 'select 1' >/dev/null && return 0; pg "$PGBIN/pg_ctl" -D "$HA_SIM_PGDATA" -w -l "$HA_SIM_PGDATA.log" -o "-c listen_addresses=$HA_SIM_IP -p $HA_PG_PORTA -k /tmp/ha-sock-$HA_SIM_IP" start >/dev/null 2>&1; }
+  banco_parar() { pg "$PGBIN/pg_ctl" -D "$HA_SIM_PGDATA" -w -m fast stop >/dev/null 2>&1; return 0; }
+  banco_dump() { pg pg_dump -h "/tmp/ha-sock-$HA_SIM_IP" -p "$HA_PG_PORTA" -U postgres -Fc acamp; }
+  # no ensaio os dois "servidores" saem pelo mesmo endereço de loopback
+  banco_gravar_hba() { { cat; echo "host replication replicador 127.0.0.0/8 scram-sha-256"; } | pg tee "$HA_SIM_PGDATA/pg_hba.conf" >/dev/null; }
+  banco_clonar() {
+    local novo="$HA_SIM_PGDATA.novo"; rm -rf "$novo"; install -d -m 700 -o postgres "$novo"
+    # o PostgreSQL local precisa sair por este IP (no servidor real é o IP da VPN)
+    PGPASSWORD="$1" runuser -u postgres -- "$PGBIN/pg_basebackup" -h "$OUTRO_IP" -p "$HA_PG_PORTA" -U replicador -D "$novo" -X stream -R -S acamp_reserva -c fast >> "$HA_LOG" 2>&1 || return 1
+    rm -rf "$HA_SIM_PGDATA"; mv "$novo" "$HA_SIM_PGDATA"
+  }
+  gravar_override() { :; }
+  sim_pid() { cat "$HA_ETC/sim/$1.pid" 2>/dev/null; }
+  servico_ativo() { local p; p=$(sim_pid "$1"); [ -n "$p" ] && kill -0 "$p" 2>/dev/null; }
+  servico_parar() { local p; p=$(sim_pid "$1"); [ -n "$p" ] && kill "$p" 2>/dev/null; rm -f "$HA_ETC/sim/$1.pid"; sleep 0.3; return 0; }
+  servico_iniciar() {
+    servico_ativo "$1" && return 0
+    mkdir -p "$HA_ETC/sim"
+    case "$1" in
+      app) nohup node "$HA_SIM_APP" "$HA_SIM_IP" >/dev/null 2>&1 9>&- & ;;
+      tunel) nohup sleep 100000 >/dev/null 2>&1 9>&- & ;;
+      etcd) nohup etcd --config-file "$HA_ETCD_ETC/etcd.yml" >>"$HA_ETC/sim/etcd.log" 2>&1 9>&- & ;;
+      guarda) nohup "$0" guarda >>"$HA_ETC/sim/guarda.log" 2>&1 9>&- & ;;
+    esac
+    echo $! > "$HA_ETC/sim/$1.pid"
+  }
+fi
+
+em_recuperacao() { [ "$(sql 'select pg_is_in_recovery()')" = t ]; }
+
+# quem pode entrar no banco: os contêineres deste servidor e, só para a réplica, o outro servidor
+escrever_hba() {
+  banco_gravar_hba <<HBA || return 1
+# gerado pelo acamp-ha
+local all all trust
+host all all samenet scram-sha-256
+local replication all trust
+host replication replicador $OUTRO_IP/32 scram-sha-256
+HBA
+  sql 'select pg_reload_conf()' >/dev/null
+}
+
+# tudo que o banco principal precisa para alimentar a reserva (pode rodar quantas vezes for)
+preparar_primario() {
+  local senha; senha=$(env_ler HA_REPL_SENHA)
+  [[ "$senha" =~ ^[0-9a-f]{48}$ ]] || { registrar "HA_REPL_SENHA ausente no .env"; return 1; }
+  if [ -z "$(sql "select 1 from pg_roles where rolname = 'replicador'")" ]; then
+    sql "create role replicador replication login password '$senha'" >/dev/null || return 1
+  else sql "alter role replicador replication login password '$senha'" >/dev/null || return 1; fi
+  escrever_hba || return 1
+  # a reserva desligada não pode encher o disco; e o sinal de vida da réplica precisa vir com frequência
+  sql "alter system set max_slot_wal_keep_size = '2GB'" >/dev/null
+  sql "alter system set wal_sender_timeout = '10s'" >/dev/null
+  sql 'select pg_reload_conf()' >/dev/null
+  sql "select pg_drop_replication_slot(slot_name) from pg_replication_slots where slot_name = 'acamp_reserva' and wal_status = 'lost'" >/dev/null
+  sql "select pg_create_physical_replication_slot('acamp_reserva', true) where not exists (select 1 from pg_replication_slots where slot_name = 'acamp_reserva')" >/dev/null
+}
+
+# na reserva: anota quando a réplica foi vista em dia pela última vez
+marcar_replica() {
+  local ok; ok=$(sql "select 1 from pg_stat_wal_receiver where status = 'streaming' and last_msg_receipt_time > now() - interval '30 seconds'")
+  if [ "$ok" = 1 ]; then mkdir -p "$ESTADO"; touch "$ESTADO/replica-ok"; return 0; fi
+  return 1
+}
+replica_idade() { idade "$ESTADO/replica-ok"; }
+
+iniciar_ativo() {
+  gravar_override
+  banco_ligar || { registrar "o banco não subiu"; return 1; }
+  preparar_primario || registrar "não consegui preparar a réplica no banco"
+  servico_iniciar app || registrar "não consegui subir o sistema"
+  servico_iniciar tunel || registrar "túnel não ligado (sem CLOUDFLARE_TUNNEL_TOKEN no .env e sem o serviço cloudflared)"
+  rm -f "$ESTADO/replica-ok" "$ESTADO/sem-replica-desde"
+}
+parar_tudo() {
+  servico_parar tunel
+  servico_parar app
+  banco_parar # parada limpa: o PostgreSQL entrega à reserva o que falta antes de sair
+}
+
+# ---------- canal SFTP com o outro servidor ----------
+gerar_chave() {
+  install -d -m 755 "$HA_ETC"
+  [ -s "$CHAVE" ] || ssh-keygen -q -t ed25519 -N '' -C "acamp-ha@$(hostname -s)" -f "$CHAVE" </dev/null
+  chmod 600 "$CHAVE"
+}
+sftp_lote() {
+  "$SFTP" -q -b - -i "$CHAVE" -P "$SSH_PORTA" \
+    -o BatchMode=yes -o ConnectTimeout=8 -o ServerAliveInterval=5 -o ServerAliveCountMax=2 \
+    -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$HA_ETC/known_hosts" \
+    "$HA_SFTP_USUARIO@$OUTRO_IP" >/dev/null 2>&1
+}
+remoto_ler() {
+  local tmp r; tmp=$(mktemp) || return 1
+  if printf 'get %s %s\n' "$1" "$tmp" | sftp_lote; then r=0; cat "$tmp"; else r=1; fi
+  rm -f "$tmp"; return $r
+}
+remoto_enviar() {
+  printf -- '-rm %s.novo\nput %s %s.novo\nrename %s.novo %s\n' "$2" "$1" "$2" "$2" "$2" | sftp_lote ||
+    printf -- '-rm %s.novo\nput %s %s.novo\n-rm %s\nrename %s.novo %s\n' "$2" "$1" "$2" "$2" "$2" "$2" | sftp_lote
+}
+remoto_texto() { local t r; t=$(mktemp); echo "$1" > "$t"; remoto_enviar "$t" "$2"; r=$?; rm -f "$t"; return $r; }
+papel_do_outro() { remoto_ler /papel 2>/dev/null | head -n 1 | tr -cd 'a-z-'; }
+sistema_responde() { curl -fsS -m 6 -o /dev/null "$HA_APP_URL" 2>/dev/null; }
+
+# ---------- aviso por e-mail (o SMTP do .env, para o administrador do servidor) ----------
+avisar() {
+  registrar "AVISO: $1"
+  local host porta de para usuario senha url
+  host=$(env_ler SMTP_HOST); porta=$(env_ler SMTP_PORT); de=$(env_ler SMTP_DE); para=$(env_ler ADMIN_PLATAFORMA)
+  usuario=$(env_ler SMTP_USER); senha=$(env_ler SMTP_SENHA)
+  [ -n "$host" ] && [ -n "$para" ] || { registrar "aviso não enviado: falta SMTP_HOST ou ADMIN_PLATAFORMA no .env"; return 0; }
+  [ -n "$de" ] || de="$usuario"; [[ "$de" =~ \<([^\>]+)\> ]] && de="${BASH_REMATCH[1]}"
+  url="smtp://$host:${porta:-587}"; local tls=(--ssl-reqd)
+  [ "$porta" = 465 ] && url="smtps://$host:465"
+  [ "$(env_ler SMTP_SEM_TLS)" = 1 ] && tls=()
+  printf 'From: %s\nTo: %s\nSubject: Acamp Cristo - alta disponibilidade\nContent-Type: text/plain; charset=utf-8\n\n%s\n' "$de" "$para" "$1" |
+    if [ -n "$usuario" ]; then
+      # a senha vai por um arquivo de configuração, para não aparecer na lista de processos
+      local t; t=$(mktemp); chmod 600 "$t"; printf 'user = "%s:%s"\n' "${usuario//\"/\\\"}" "${senha//\"/\\\"}" > "$t"
+      curl -sS -m 20 "${tls[@]}" -K "$t" --url "$url" --mail-from "$de" --mail-rcpt "$para" --upload-file - >/dev/null 2>&1 || registrar "aviso não enviado (SMTP)"
+      rm -f "$t"
+    else
+      curl -sS -m 20 "${tls[@]}" --url "$url" --mail-from "$de" --mail-rcpt "$para" --upload-file - >/dev/null 2>&1 || registrar "aviso não enviado (SMTP)"
+    fi
+}
+avisar_com_intervalo() {
+  local marca="$ESTADO/aviso-$1" i; i=$(idade "$marca")
+  if [ -z "$i" ] || [ "$i" -ge "$AVISO_REPETE_SEG" ]; then mkdir -p "$ESTADO"; touch "$marca"; avisar "$2"; fi
+}
+limpar_aviso() { rm -f "$ESTADO/aviso-$1"; }
+
+# ---------- testemunha: a chave /acamp/ativo no etcd ----------
+HA_ETCD_ETC="${HA_ETCD_ETC:-/etc/acamp-etcd}"
+HA_ETCD_DADOS="${HA_ETCD_DADOS:-/var/lib/acamp-etcd}"
+ETCD_VERSAO=3.6.17
+TCONF="$HA_ETC/testemunha.conf"
+CHAVE_ATIVO=/acamp/ativo
+LEASE_ARQ="$ESTADO/lease"
+LEASE_TTL=30              # a chave vence 30 s depois da última renovação
+GUARDA_INTERVALO=5
+ISOLADO_SEG=12            # ativo sem renovar há 12 s: se rebaixa (bem antes de a chave vencer)
+AUSENTE_SEG=20            # a reserva só assume com a chave livre há 20 s
+APP_TRAVADO_SEG="${HA_APP_TRAVADO_SEG:-150}"
+
+testemunha_ligada() { [ -r "$TCONF" ]; }
+# "armada": este servidor já viu a chave funcionando. Antes disso vale o modo manual.
+testemunha_armada() { testemunha_ligada && [ -e "$ESTADO/testemunha-armada" ]; }
+armar_testemunha() {
+  [ -e "$ESTADO/testemunha-armada" ] && return 0
+  mkdir -p "$ESTADO"; agora > "$ESTADO/testemunha-armada"
+  registrar "testemunha funcionando: a troca passa a ser automática"
+}
+carregar_testemunha() {
+  # shellcheck disable=SC2034
+  ETCD_ENDPOINTS="" MEMBRO_NOME="" TESTEMUNHA_IP=""
+  # shellcheck disable=SC1090
+  . "$TCONF"
+}
+ectl_args() {
+  ECTL=(etcdctl --endpoints="$ETCD_ENDPOINTS" --cacert="$HA_ETCD_ETC/ca.crt" --cert="$HA_ETCD_ETC/membro.crt"
+    --key="$HA_ETCD_ETC/membro.key" --dial-timeout=3s --command-timeout=5s)
+}
+ectl() { ectl_args; timeout 8 "${ECTL[@]}" "$@" 9>&-; }
+dono_da_chave() { ectl get "$CHAVE_ATIVO" --print-value-only 2>/dev/null; }
+# 0 = a chave é deste servidor; 1 = é do outro; 2 = sem maioria ou erro
+pegar_chave() {
+  local lease dono r
+  lease=$(cat "$LEASE_ARQ" 2>/dev/null)
+  if [ -n "$lease" ] && ectl lease keep-alive --once "$lease" >/dev/null 2>&1; then
+    dono=$(dono_da_chave) || return 2
+    [ "$dono" = "$ESTE_NOME" ] && return 0
+    [ -n "$dono" ] && return 1
+  fi
+  dono=$(dono_da_chave) || return 2
+  [ -n "$dono" ] && [ "$dono" != "$ESTE_NOME" ] && return 1
+  lease=$(ectl lease grant "$LEASE_TTL" 2>/dev/null | awk '/granted/{print $2}')
+  [ -n "$lease" ] || return 2
+  if [ -z "$dono" ]; then
+    r=$(printf 'create("%s") = "0"\n\nput %s "%s" --lease=%s\n\n\n' "$CHAVE_ATIVO" "$CHAVE_ATIVO" "$ESTE_NOME" "$lease" | ectl txn 2>/dev/null | head -n 1)
+  else
+    r=$(printf 'value("%s") = "%s"\n\nput %s "%s" --lease=%s\n\n\n' "$CHAVE_ATIVO" "$ESTE_NOME" "$CHAVE_ATIVO" "$ESTE_NOME" "$lease" | ectl txn 2>/dev/null | head -n 1)
+  fi
+  if [ "$r" = SUCCESS ]; then mkdir -p "$ESTADO"; echo "$lease" > "$LEASE_ARQ"; return 0; fi
+  ectl lease revoke "$lease" >/dev/null 2>&1
+  dono=$(dono_da_chave) || return 2
+  [ -n "$dono" ] && [ "$dono" != "$ESTE_NOME" ] && return 1
+  return 2
+}
+soltar_chave() {
+  local lease; lease=$(cat "$LEASE_ARQ" 2>/dev/null)
+  [ -n "$lease" ] && ectl lease revoke "$lease" >/dev/null 2>&1
+  rm -f "$LEASE_ARQ"; return 0
+}
+membros_no_ar() { ectl endpoint health --cluster 2>&1 | grep -c "is healthy"; }
+total_membros() { local n; n=$(ectl member list 2>/dev/null | grep -c ", started, "); [ "${n:-0}" -gt 0 ] && echo "$n" || echo 3; }
+
+# ---------- estado (tela e terminal) ----------
+json() { local s="${1//\\/\\\\}"; s="${s//\"/\\\"}"; printf '"%s"' "$(printf '%s' "$s" | tr -d '\000-\037')"; }
+json_ou_nulo() { if [ -n "$1" ]; then json "$1"; else printf null; fi; }
+gravar_estado() { # papel-do-outro
+  [ -d "$STATUS" ] || return 0
+  local p po="${1:-}" rep="" votos="" no_ar="" total="" seg vo
+  p=$(papel); [ "$p" = sem-papel ] && p=""
+  if [ "$p" = ativo ]; then rep=$([ "$(sql "select count(*) from pg_stat_replication where state = 'streaming'")" -ge 1 ] 2>/dev/null && echo true || echo false)
+  elif [ "$p" = reserva ]; then seg=$(replica_idade); rep=$([ -n "$seg" ] && [ "$seg" -le 60 ] && echo true || echo false); fi
+  if testemunha_ligada; then read -r no_ar total < "$ESTADO/votos" 2>/dev/null; votos="{\"votosNoAr\":${no_ar:-0},\"votosTotal\":${total:-3},\"armada\":$(testemunha_armada && echo true || echo false)}"; fi
+  vo=$(awk '{print $3}' "$ENTRADA/batimento" 2>/dev/null)
+  local ESTE_NOME="${ESTE_NOME:-}" OUTRO_NOME="${OUTRO_NOME:-}" OUTRO_IP="${OUTRO_IP:-}"
+  cat > "$STATUS/ha.json.novo" <<JSON
+{"atualizadoEm":"$(date -u +%Y-%m-%dT%H:%M:%SZ)","papel":$(json_ou_nulo "$p"),"papelOutro":$(json_ou_nulo "$po"),
+"esteNome":$(json_ou_nulo "$ESTE_NOME"),"outroNome":$(json_ou_nulo "$OUTRO_NOME"),"outroIp":$(json_ou_nulo "$OUTRO_IP"),
+"chavePublica":$(json_ou_nulo "$(cat "$CHAVE.pub" 2>/dev/null)"),"versao":$(json "$(versao_local)"),"versaoOutro":$(json_ou_nulo "$vo"),
+"replicaOk":${rep:-null},"testemunha":${votos:-null}}
+JSON
+  chmod 644 "$STATUS/ha.json.novo" && mv "$STATUS/ha.json.novo" "$STATUS/ha.json"
+}
+
+cmd_estado() {
+  carregar_conf
+  local p po; p=$(papel); po=$(papel_do_outro)
+  echo "Este servidor:  $ESTE_NOME — papel: $p — versão $(versao_local | cut -c1-7)"
+  echo "Outro servidor: $OUTRO_NOME ($OUTRO_IP) — papel: ${po:-não alcançado}"
+  if testemunha_ligada; then
+    carregar_testemunha
+    local dono; dono=$(dono_da_chave) || dono="? (sem maioria)"
+    echo "Troca automática: pela testemunha ($(membros_no_ar) de $(total_membros) votos no ar; chave do ativo com: ${dono:-ninguém})"
+  else echo "Troca automática: desligada (sem testemunha; troca com: acamp-ha promover)"; fi
+  if [ "$p" = reserva ]; then
+    local s; s=$(replica_idade); echo "Réplica: vista em dia há ${s:-?} s"
+  else
+    echo "Réplica: $(sql "select coalesce(string_agg(state || ' para ' || host(client_addr), ', '), 'nenhuma reserva conectada') from pg_stat_replication")"
+  fi
+}
+
+# ---------- copiar o banco do ativo (na reserva) ----------
+refazer_replica() {
+  local senha; senha=$(env_ler HA_REPL_SENHA "$ENTRADA/env")
+  [[ "$senha" =~ ^[0-9a-f]{48}$ ]] || { registrar "esperando o .env do ativo para copiar o banco"; return 1; }
+  gravar_override
+  # o banco daqui não é réplica (servidor novo, ou o antigo ativo): guarda uma cópia antes de substituir
+  if banco_ligar && ! em_recuperacao; then
+    local dir="$HA_APP/backups" arq
+    arq="$dir/antes-de-virar-reserva-$(date +%Y%m%d-%H%M%S).dump"
+    install -d -m 700 "$dir"
+    if (umask 077; banco_dump > "$arq.parcial") 2>>"$HA_LOG"; then mv "$arq.parcial" "$arq"; registrar "banco anterior guardado em $arq"
+    else rm -f "$arq.parcial"; avisar_com_intervalo dump "⚠ $ESTE_NOME não conseguiu guardar o próprio banco antes de virar reserva; nada foi apagado. Veja $HA_LOG"; return 1; fi
+  fi
+  banco_parar
+  diz "Copiando o banco de $OUTRO_NOME…"
+  if ! banco_clonar "$senha"; then avisar_com_intervalo clonar "⚠ $ESTE_NOME não conseguiu copiar o banco de $OUTRO_NOME (porta $HA_PG_PORTA na VPN). Veja $HA_LOG"; return 1; fi
+  install -m 600 "$ENTRADA/env" "$HA_APP/.env"
+  rm -f "$HA_CHROOT/promovido-em" # o banco daqui passou a ser cópia do outro
+  banco_ligar || { registrar "a réplica não subiu"; return 1; }
+  escrever_hba
+  limpar_aviso clonar; limpar_aviso dump
+  local i; for i in $(seq 1 15); do marcar_replica && break; sleep 2; done
+  diz "Réplica no ar."
+}
+
+# este servidor se rebaixou e o outro nunca assumiu depois dele: o banco daqui é o mais novo
+sou_o_ultimo_ativo() {
+  local meu outro_em
+  meu=$(tr -cd '0-9' 2>/dev/null < "$HA_CHROOT/promovido-em")
+  [ -n "$meu" ] && [ "$(papel_do_outro)" = reserva ] || return 1
+  outro_em=$(remoto_ler /promovido-em 2>/dev/null | tr -cd '0-9')
+  [ "$meu" -gt "${outro_em:-0}" ]
+}
+
+# ---------- promover ----------
+cmd_promover() {
+  carregar_conf
+  local forcar="" sem_perguntas="" automatico=""
+  for a in "$@"; do
+    case "$a" in
+      --forcar) forcar=1 ;;
+      --automatico) sem_perguntas=1; automatico=1 ;;
+      -s|--sim) sem_perguntas=1 ;;
+      *) falha "opção desconhecida: $a" ;;
+    esac
+  done
+  [ "$(papel)" = ativo ] && { echo "Este servidor já é o ativo."; return 0; }
+
+  local po motivo="" kpid=""; po=$(papel_do_outro)
+  [ "$po" = ativo ] && motivo="$OUTRO_NOME responde pela VPN e diz que é o ATIVO"
+  if [ -z "$motivo" ] && testemunha_armada; then
+    carregar_testemunha
+    pegar_chave
+    case $? in
+      0) ectl_args; "${ECTL[@]}" lease keep-alive "$(cat "$LEASE_ARQ")" >/dev/null 2>&1 9>&- &
+         kpid=$!
+         # shellcheck disable=SC2064
+         trap "kill $kpid 2>/dev/null; soltar_chave" EXIT ;;
+      1) motivo="a testemunha diz que $OUTRO_NOME é o ativo (ele segura a chave)" ;;
+      *) motivo="sem maioria no etcd: $OUTRO_NOME pode estar ativo" ;;
+    esac
+  fi
+  if [ -n "$motivo" ]; then
+    [ -n "$forcar" ] || falha "Recusado: $motivo. Dois ativos ao mesmo tempo separam os dados. Se tiver CERTEZA de que ele está desligado: acamp-ha promover --forcar"
+    echo "⚠ $motivo. Assumir assim pode deixar DOIS servidores ativos. Para continuar, digite FORCAR:"
+    local r; IFS= read -r r || r=""
+    [ "$r" = FORCAR ] || falha "Cancelado."
+    registrar "promoção FORÇADA: $motivo"
+  fi
+
+  banco_ligar || falha "o banco daqui não subiu: nada mudou."
+  local replica=1 s
+  if ! em_recuperacao; then
+    # não é réplica: só assume se foi este o último ativo (o banco é o dele mesmo)
+    replica=""
+    [ -s "$HA_CHROOT/promovido-em" ] || falha "este servidor não tem uma réplica do banco: nada para assumir."
+    [ -n "$forcar" ] || sou_o_ultimo_ativo || falha "não consigo confirmar que este foi o último ativo. Se tiver CERTEZA de que $OUTRO_NOME não assumiu depois dele: acamp-ha promover --forcar"
+  fi
+  s=$(replica_idade)
+  if [ -n "$replica" ] && [ -z "$sem_perguntas" ] && { [ -z "$s" ] || [ "$s" -gt "$CONFIRMA_IDADE_SEG" ]; }; then
+    echo "A réplica foi vista em dia há ${s:-?} s. O que o ativo gravou depois disso pode não ter chegado."
+    echo "Assumir mesmo assim? Digite SIM:"
+    local r; IFS= read -r r || r=""
+    [ "$r" = SIM ] || falha "Cancelado."
+  fi
+
+  diz "Promovendo $ESTE_NOME a ativo."
+  [ -s "$ENTRADA/env" ] && install -m 600 "$ENTRADA/env" "$HA_APP/.env"
+  [ -z "$replica" ] || [ "$(sql 'select pg_promote(true, 60)')" = t ] || falha "o PostgreSQL não saiu do modo réplica (veja o log do banco)."
+  rm -f "$ENTRADA/pedido-rebaixar"
+  gravar_papel ativo
+  iniciar_ativo
+  if [ -n "$kpid" ]; then kill "$kpid" 2>/dev/null; trap - EXIT; fi
+  local msg="✅ $ESTE_NOME assumiu como ATIVO às $(date '+%H:%M')${replica:+ (réplica em dia há ${s:-?} s)}."
+  [ -n "$automatico" ] || avisar "$msg"
+  echo "$msg"
+}
+
+# ---------- rebaixar ----------
+cmd_rebaixar() {
+  carregar_conf
+  diz "Rebaixando $ESTE_NOME a reserva."
+  parar_tudo
+  gravar_papel reserva
+  if testemunha_ligada; then carregar_testemunha; soltar_chave; fi
+  rm -f "$ENTRADA/pedido-rebaixar" "$ESTADO/replica-ok"
+  echo "Pronto: $ESTE_NOME é reserva. A cópia do banco de $OUTRO_NOME começa quando ele estiver como ativo."
+}
+
+# ---------- troca planejada ----------
+cmd_voltar() {
+  carregar_conf
+  [ "$(papel)" = ativo ] && { echo "Este servidor já é o ativo."; return 0; }
+  local po; po=$(papel_do_outro)
+  [ "$po" = ativo ] || falha "$OUTRO_NOME não responde como ativo. Numa falha, use: acamp-ha promover"
+  marcar_replica || falha "a réplica não está em dia: nada mudou."
+  remoto_texto "$(agora)" /acamp/pedido-rebaixar || falha "não consegui pedir a $OUTRO_NOME que se rebaixe."
+  diz "Pedi a $OUTRO_NOME que se rebaixe; esperando (até 3 min)…"
+  local i; for i in $(seq 1 36); do sleep 5; [ "$(papel_do_outro)" = reserva ] && break; done
+  [ "$(papel_do_outro)" = reserva ] || falha "$OUTRO_NOME não se rebaixou a tempo. Confira lá: acamp-ha estado"
+  sleep 3
+  cmd_promover -s
+}
+cmd_alternar() {
+  carregar_conf
+  [ "$(papel)" = ativo ] || falha "Este servidor não é o ativo."
+  [ "$(papel_do_outro)" = reserva ] || falha "$OUTRO_NOME não responde como reserva. Nada mudou."
+  [ "$(sql "select count(*) from pg_stat_replication where state = 'streaming'")" -ge 1 ] 2>/dev/null || falha "A réplica não está em dia. Nada mudou."
+  [ -e "$ENTRADA/pedido-rebaixar" ] && falha "Já há uma troca em andamento."
+  remoto_texto "$(agora)" /acamp/pedido-assumir || falha "Não consegui enviar o pedido a $OUTRO_NOME. Nada mudou."
+  mkdir -p "$ESTADO"; agora > "$ESTADO/alternando"
+  diz "Troca planejada pedida: $OUTRO_NOME deve assumir em até 1 ou 2 min."
+}
+atender_pedido_assumir() {
+  local arq="$ENTRADA/pedido-assumir"
+  [ -e "$arq" ] || return 1
+  local quando; quando=$(tr -cd '0-9' < "$arq"); rm -f "$arq"
+  if [ -z "$quando" ] || [ $(( $(agora) - quando )) -gt "$ALTERNAR_VALIDO_SEG" ]; then registrar "pedido de troca antigo: ignorado"; return 0; fi
+  if ! marcar_replica; then avisar "⚠ Troca planejada recusada: a réplica em $ESTE_NOME não está em dia. $OUTRO_NOME segue como ativo."; return 0; fi
+  if ( cmd_voltar >/dev/null 2>&1 ) && [ "$(papel)" = ativo ]; then return 0; fi
+  if [ "$(papel)" != ativo ] && [ "$(papel_do_outro)" = reserva ]; then
+    remoto_texto "$(agora)" /acamp/pedido-retomar
+    avisar "🚨 Troca planejada FALHOU em $ESTE_NOME (veja $HA_LOG). Pedi a $OUTRO_NOME que volte a ser o ativo."
+  else avisar "⚠ A troca planejada não aconteceu (veja $HA_LOG em $ESTE_NOME). $OUTRO_NOME segue como ativo."; fi
+  return 0
+}
+# antigo ativo, já rebaixado: a reserva não conseguiu assumir, então volta com o próprio banco
+atender_pedido_retomar() {
+  local arq="$ENTRADA/pedido-retomar"
+  [ -e "$arq" ] || return 1
+  rm -f "$arq"
+  local a; a=$(idade "$ESTADO/alternando")
+  { [ -n "$a" ] && [ "$a" -le "$ALTERNAR_RETOMAR_SEG" ]; } || { registrar "pedido para retomar sem troca recente: ignorado"; return 0; }
+  [ "$(papel_do_outro)" = reserva ] || return 0
+  if testemunha_armada; then carregar_testemunha; pegar_chave || { avisar "🚨 $ESTE_NOME não conseguiu retomar (sem a chave da testemunha)."; return 0; }; fi
+  rm -f "$ESTADO/alternando" "$ENTRADA/pedido-rebaixar"
+  gravar_papel ativo
+  iniciar_ativo
+  avisar "✅ $ESTE_NOME voltou a ser o ATIVO (a troca planejada não deu certo em $OUTRO_NOME)."
+  return 0
+}
+
+# ---------- reserva na mesma versão do ativo ----------
+cmd_atualizar_reserva() {
+  carregar_conf
+  local alvo="${1:-}"
+  [[ "$alvo" =~ ^[0-9a-f]{40}$ ]] || falha "commit inválido"
+  [ "$(papel)" = reserva ] || falha "só a reserva se atualiza assim."
+  if (
+    cd "$HA_APP" && g() { git -c safe.directory="$HA_APP" "$@"; } &&
+    g fetch -q && g merge -q --ff-only "$alvo" && compose build migrar app &&
+    bash scripts/ha/instalar-ha.sh "$HA_APP" && g rev-parse HEAD > "$STATUS/versao"
+  ) >> "$HA_LOG" 2>&1; then registrar "reserva atualizada para ${alvo:0:7}"
+  else avisar "⚠ Não consegui atualizar $ESTE_NOME (reserva) para a versão do ativo. Nova tentativa em 1 h. Veja $HA_LOG"; return 1; fi
+}
+
+# ---------- tick (a cada 30 s) ----------
+enviar_se_mudou() {
+  [ -s "$1" ] || return 0
+  local soma ctl="$ESTADO/enviado-env"; soma=$(sha256sum "$1" | cut -d' ' -f1)
+  [ "$(cat "$ctl" 2>/dev/null)" = "$soma" ] && return 0
+  remoto_enviar "$1" "$2" || return 1
+  echo "$soma" > "$ctl"
+}
+vigiar_testemunha() {
+  testemunha_ligada || { rm -f "$ESTADO/votos"; return 0; }
+  carregar_testemunha
+  servico_ativo etcd || servico_iniciar etcd || true
+  servico_ativo guarda || servico_iniciar guarda || true
+  local n t; n=$(membros_no_ar); t=$(total_membros)
+  echo "$n $t" > "$ESTADO/votos"
+  if [ "$n" -lt "$t" ]; then
+    [ -e "$ESTADO/votos-faltando-desde" ] || agora > "$ESTADO/votos-faltando-desde"
+    local d=$(( $(agora) - $(cat "$ESTADO/votos-faltando-desde") ))
+    [ "$d" -ge "$REPLICA_ATRASO_SEG" ] && avisar_com_intervalo votos "⚠ $ESTE_NOME só alcança $n de $t votos há $((d / 60)) min (a testemunha ou o outro servidor está fora)."
+  else rm -f "$ESTADO/votos-faltando-desde"; limpar_aviso votos; fi
+}
+
+tick_ativo() {
+  if [ -e "$ENTRADA/pedido-rebaixar" ]; then
+    registrar "$OUTRO_NOME pediu para eu me rebaixar"
+    cmd_rebaixar >/dev/null; return
+  fi
+  local po; po=$(papel_do_outro)
+  if [ "$po" = ativo ] && ! testemunha_armada; then
+    local meu outro_em
+    meu=$(cat "$HA_CHROOT/promovido-em" 2>/dev/null || echo 0)
+    outro_em=$(remoto_ler /promovido-em 2>/dev/null | tr -cd '0-9')
+    if [ "${outro_em:-0}" -ge "$meu" ]; then
+      cmd_rebaixar >/dev/null
+      avisar "ℹ $ESTE_NOME encontrou $OUTRO_NOME como ATIVO e virou reserva."
+      return
+    fi
+  fi
+  if ! atualizando; then
+    sql 'select 1' >/dev/null || banco_ligar
+    servico_ativo app || servico_iniciar app
+    servico_ativo tunel || servico_iniciar tunel || true
+    # reafirma usuário, permissão e reserva de WAL só quando a reserva não está conectada
+    [ "$(sql "select count(*) from pg_stat_replication where state = 'streaming'")" -ge 1 ] 2>/dev/null || preparar_primario || true
+  fi
+  local falhou=""
+  enviar_se_mudou "$HA_APP/.env" /acamp/env || falhou=1
+  remoto_texto "$(agora) ativo $(versao_local)" /acamp/batimento || falhou=1
+  if [ -n "$falhou" ] || ! { [ "$(sql "select count(*) from pg_stat_replication where state = 'streaming'")" -ge 1 ] 2>/dev/null; }; then
+    [ -e "$ESTADO/sem-replica-desde" ] || agora > "$ESTADO/sem-replica-desde"
+    local d=$(( $(agora) - $(cat "$ESTADO/sem-replica-desde") ))
+    [ "$d" -ge "$REPLICA_ATRASO_SEG" ] && avisar_com_intervalo sem-replica "⚠ $ESTE_NOME (ativo) está sem réplica para $OUTRO_NOME há $((d / 60)) min. O sistema segue no ar. Confira a VPN e o outro servidor."
+  else
+    [ -e "$ESTADO/aviso-sem-replica" ] && avisar "✅ A réplica para $OUTRO_NOME voltou."
+    rm -f "$ESTADO/sem-replica-desde"; limpar_aviso sem-replica
+  fi
+  vigiar_testemunha
+  gravar_estado "$po"
+}
+
+tick_reserva() {
+  servico_ativo tunel && servico_parar tunel
+  servico_ativo app && { registrar "reserva com o sistema ligado: desligando"; servico_parar app; }
+  remoto_texto "$(agora) reserva $(versao_local)" /acamp/batimento >/dev/null 2>&1 || true
+  if atender_pedido_retomar || atender_pedido_assumir; then gravar_estado "$(papel_do_outro)"; return; fi
+  local po; po=$(papel_do_outro)
+
+  banco_ligar >/dev/null 2>&1
+  if em_recuperacao && marcar_replica; then
+    rm -f "$ESTADO/parada-desde"; limpar_aviso atrasada
+    # o outro assumiu e a réplica voltou: a troca planejada terminou
+    rm -f "$ESTADO/alternando"
+  elif [ "$po" = ativo ]; then
+    [ -e "$ESTADO/parada-desde" ] || agora > "$ESTADO/parada-desde"
+    local d=$(( $(agora) - $(cat "$ESTADO/parada-desde") ))
+    if ! em_recuperacao || [ "$d" -ge "$REFAZER_REPLICA_SEG" ]; then
+      rm -f "$ESTADO/parada-desde"; refazer_replica || true
+    elif [ "$d" -ge "$REPLICA_ATRASO_SEG" ]; then
+      avisar_com_intervalo atrasada "⚠ Réplica parada: $ESTE_NOME não recebe o banco de $OUTRO_NOME há $((d / 60)) min."
+    fi
+  fi
+
+  if [ -z "$po" ]; then
+    [ -e "$ESTADO/fora-desde" ] || agora > "$ESTADO/fora-desde"
+    local f=$(( $(agora) - $(cat "$ESTADO/fora-desde") ))
+    if [ "$f" -ge "$AVISO_APOS_SEG" ] && ! marcar_replica; then
+      avisar_com_intervalo fora "🚨 $OUTRO_NOME está fora do alcance há $((f / 60)) min e $ESTE_NOME não assumiu sozinho. Se ele estiver mesmo desligado, entre em $ESTE_NOME e rode: sudo acamp-ha promover"
+    fi
+  else
+    [ -e "$ESTADO/aviso-fora" ] && avisar "✅ $OUTRO_NOME voltou a responder."
+    rm -f "$ESTADO/fora-desde"; limpar_aviso fora
+  fi
+
+  local alvo; alvo=$(awk '$2=="ativo"{print $3}' "$ENTRADA/batimento" 2>/dev/null)
+  if [[ "$alvo" =~ ^[0-9a-f]{40}$ ]] && [ "$alvo" != "$(versao_local)" ] && [ -z "$HA_SIMULAR" ] \
+      && ! systemctl is-active --quiet acamp-ha-atualizar-reserva 2>/dev/null; then
+    local marca="$ESTADO/atualizando-$alvo" i; i=$(idade "$marca")
+    if [ -z "$i" ] || [ "$i" -ge "$ATUALIZAR_REPETE_SEG" ]; then
+      touch "$marca"
+      systemd-run --quiet --collect --unit=acamp-ha-atualizar-reserva "$(readlink -f "$0")" atualizar-reserva "$alvo" >/dev/null 2>&1 \
+        || registrar "não consegui iniciar a atualização da reserva"
+    fi
+  fi
+  vigiar_testemunha
+  gravar_estado "$po"
+}
+
+trava() { mkdir -p "$ESTADO"; exec 9>"$ESTADO/tick.trava"; }
+cmd_tick() {
+  carregar_conf; trava
+  flock -n 9 || exit 0
+  case "$(papel)" in ativo) tick_ativo ;; reserva) tick_reserva ;; esac
+}
+
+# ---------- boot: ninguém volta sozinho como ativo ----------
+cmd_boot() {
+  carregar_conf; trava
+  flock 9
+  rm -f "$ESTADO/fora-desde"
+  case "$(papel)" in
+    reserva) servico_parar tunel; servico_parar app; banco_ligar; return ;;
+    ativo) ;;
+    *) return ;;
+  esac
+  local i r=2 po="" espera="${HA_BOOT_ESPERA_SEG:-300}" # a VPN pode demorar depois de uma queda de luz
+  if testemunha_armada; then
+    carregar_testemunha; servico_iniciar etcd || true
+    for i in $(seq 0 10 "$espera"); do pegar_chave; r=$?; [ "$r" != 2 ] && break; sleep 10; done
+    if [ "$r" = 0 ] && [ "$(papel_do_outro)" != ativo ]; then iniciar_ativo; return; fi
+  else
+    for i in $(seq 0 10 "$espera"); do po=$(papel_do_outro); [ -n "$po" ] && break; sleep 10; done
+    [ "$po" = reserva ] && { iniciar_ativo; return; }
+  fi
+  servico_parar tunel; servico_parar app; banco_parar
+  gravar_papel reserva
+  if testemunha_ligada; then soltar_chave; fi
+  avisar "⚠ $ESTE_NOME voltou e ficou como RESERVA para não haver dois ativos (o outro assumiu, ou não dá para confirmar). Se nenhum dos dois estiver no ar, rode no servidor certo: sudo acamp-ha promover"
+}
+
+# ---------- guarda (serviço, com a testemunha): a chave do ativo a cada 5 s ----------
+G_ULTIMO_OK="" G_AUSENTE="" G_SINAL="" G_APP_FALHA="" G_PEDIU=""
+guarda_rebaixar() {
+  servico_parar tunel # primeiro, para as pessoas deixarem de chegar aqui
+  ( flock -w 120 9 || exit 1; [ "$(papel)" = ativo ] && cmd_rebaixar >/dev/null 2>&1 ) 9>"$ESTADO/tick.trava"
+  avisar "$1"
+  G_ULTIMO_OK=$(agora)
+}
+guarda_ativo() {
+  G_AUSENTE=""
+  pegar_chave
+  case $? in
+    0) G_ULTIMO_OK=$(agora); armar_testemunha ;;
+    1) testemunha_armada && guarda_rebaixar "⚠ $ESTE_NOME se rebaixou: a testemunha diz que $OUTRO_NOME é o ativo."
+       return ;;
+    *) local d=$(( $(agora) - G_ULTIMO_OK ))
+       if testemunha_armada && [ "$d" -ge "$ISOLADO_SEG" ]; then
+         guarda_rebaixar "⚠ $ESTE_NOME ficou isolado (sem a testemunha e sem $OUTRO_NOME) e se rebaixou sozinho para $OUTRO_NOME assumir."
+       fi
+       return ;;
+  esac
+  if atualizando || sistema_responde; then G_APP_FALHA=""; return; fi
+  [ -n "$G_APP_FALHA" ] || G_APP_FALHA=$(agora)
+  if [ $(( $(agora) - G_APP_FALHA )) -ge "$APP_TRAVADO_SEG" ] && [ "$(papel_do_outro)" = reserva ]; then
+    G_APP_FALHA=""
+    guarda_rebaixar "⚠ O sistema em $ESTE_NOME não respondia havia $((APP_TRAVADO_SEG / 60)) min. Ele se rebaixou para $OUTRO_NOME assumir."
+  fi
+}
+guarda_reserva() {
+  G_APP_FALHA="" G_ULTIMO_OK=$(agora)
+  marcar_replica
+  local dono
+  if ! dono=$(dono_da_chave); then G_AUSENTE=""; return; fi # sem maioria: nunca assume
+  if [ -n "$dono" ]; then
+    G_AUSENTE="" G_PEDIU=""
+    [ "$dono" != "$ESTE_NOME" ] && armar_testemunha
+    return
+  fi
+  testemunha_armada || return 0
+  if [ -z "$G_AUSENTE" ]; then
+    G_AUSENTE=$(agora); G_SINAL=$(replica_idade); G_SINAL=${G_SINAL:-999999}
+    registrar "a chave do ativo está livre (réplica em dia há $G_SINAL s)"
+  fi
+  local livre=$(( $(agora) - G_AUSENTE ))
+  [ "$livre" -ge "$AUSENTE_SEG" ] || return 0
+  if ! em_recuperacao && ! sou_o_ultimo_ativo; then return 0; fi
+  if em_recuperacao && [ "$G_SINAL" -gt "$SINAL_ANTES_SEG" ]; then
+    avisar_com_intervalo auto-recusada "⚠ O sistema está fora do ar, mas $ESTE_NOME NÃO assumiu: a réplica já estava parada quando $OUTRO_NOME parou. Para assumir assim mesmo: sudo acamp-ha promover"
+    return 0
+  fi
+  if [ "$(papel_do_outro)" = ativo ]; then
+    if [ -z "$G_PEDIU" ]; then G_PEDIU=1; remoto_texto "$(agora)" /acamp/pedido-rebaixar; fi
+    return 0
+  fi
+  if ( flock -w 120 9 || exit 1; [ "$(papel)" = ativo ] || cmd_promover --automatico ) 9>"$ESTADO/tick.trava" >/dev/null 2>&1; then
+    G_AUSENTE="" G_PEDIU=""
+    rm -f "$ESTADO/fora-desde"; limpar_aviso fora; limpar_aviso auto-recusada
+    avisar "🔁 Troca automática: $OUTRO_NOME parou e $ESTE_NOME ASSUMIU às $(date '+%H:%M'). Quando $OUTRO_NOME voltar, ele vira reserva sozinho."
+  elif [ -z "$(dono_da_chave)" ]; then # se o outro pegou a chave primeiro, não houve falha
+    avisar_com_intervalo auto-recusada "🚨 A troca automática FALHOU em $ESTE_NOME (veja $HA_LOG). Rode: sudo acamp-ha promover"
+  fi
+}
+cmd_guarda() {
+  carregar_conf; mkdir -p "$ESTADO"
+  testemunha_ligada || exit 0
+  G_ULTIMO_OK=$(agora)
+  while :; do
+    [ -r "$CONF" ] && testemunha_ligada || exit 0
+    # shellcheck disable=SC1090
+    . "$CONF"; carregar_testemunha
+    case "$(papel)" in ativo) guarda_ativo ;; reserva) guarda_reserva ;; esac
+    sleep "$GUARDA_INTERVALO"
+  done
+}
+
+# ---------- testemunha: preparar (no ativo), entrar (no outro), estado, pacote, desligar ----------
+instalar_etcd() {
+  [ "$(etcd --version 2>/dev/null | awk '/^etcd Version/{print $3}')" = "$ETCD_VERSAO" ] && return 0
+  [ -n "$HA_SIMULAR" ] && falha "falta o etcd"
+  local arq sha t
+  case "$(uname -m)" in
+    x86_64) arq=amd64; sha=5c6365e03d0c81f605458f3f9a115f6daaebca08d1fb42d3ab0f1a38fd30909c ;;
+    aarch64) arq=arm64; sha=cb49ad3c3a722957c8ddfd77870539f7db89d00c2a970c014dead2cb62792814 ;;
+    *) falha "arquitetura não suportada" ;;
+  esac
+  t=$(mktemp -d)
+  curl -fsSL -o "$t/etcd.tgz" "https://github.com/etcd-io/etcd/releases/download/v$ETCD_VERSAO/etcd-v$ETCD_VERSAO-linux-$arq.tar.gz" &&
+    echo "$sha  $t/etcd.tgz" | sha256sum -c --quiet - && tar xzf "$t/etcd.tgz" -C "$t" &&
+    install -m 755 "$t/etcd-v$ETCD_VERSAO-linux-$arq/etcd" "$t/etcd-v$ETCD_VERSAO-linux-$arq/etcdctl" /usr/local/bin/ ||
+    { rm -rf "$t"; falha "não consegui instalar o etcd"; }
+  rm -rf "$t"
+}
+nome_membro() { echo "a-${1//./-}"; }
+gerar_etcd_yml() { # nome ip cluster token
+  cat <<YML
+name: $1
+data-dir: /var/lib/acamp-etcd
+listen-peer-urls: https://$2:2380
+listen-client-urls: https://$2:2379
+initial-advertise-peer-urls: https://$2:2380
+advertise-client-urls: https://$2:2379
+initial-cluster: $3
+initial-cluster-token: $4
+initial-cluster-state: new
+heartbeat-interval: 250
+election-timeout: 2500
+auto-compaction-mode: periodic
+auto-compaction-retention: "1h"
+quota-backend-bytes: 104857600
+log-level: warn
+client-transport-security:
+  cert-file: /etc/acamp-etcd/membro.crt
+  key-file: /etc/acamp-etcd/membro.key
+  trusted-ca-file: /etc/acamp-etcd/ca.crt
+  client-cert-auth: true
+  skip-client-san-verification: true
+peer-transport-security:
+  cert-file: /etc/acamp-etcd/membro.crt
+  key-file: /etc/acamp-etcd/membro.key
+  trusted-ca-file: /etc/acamp-etcd/ca.crt
+  client-cert-auth: true
+  skip-client-san-verification: true
+YML
+}
+gerar_certificado() { # pasta nome ip
+  local ext; ext=$(mktemp)
+  printf 'subjectAltName=IP:%s\nextendedKeyUsage=serverAuth,clientAuth\nkeyUsage=digitalSignature,keyEncipherment\n' "$3" > "$ext"
+  openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -keyout "$1/$2.key" -subj "/CN=$2" -out "$1/$2.csr" >/dev/null 2>&1 &&
+    openssl x509 -req -in "$1/$2.csr" -CA "$1/ca.crt" -CAkey "$1/ca.key" -CAcreateserial -days 3650 -sha256 -extfile "$ext" -out "$1/$2.crt" >/dev/null 2>&1
+  local r=$?; rm -f "$ext"; return $r
+}
+instalar_membro() {
+  local d="$1" grupo=acamp-etcd f
+  for f in ca.crt membro.crt membro.key etcd.yml testemunha.conf; do [ -s "$d/$f" ] || falha "pacote incompleto (falta $f)"; done
+  servico_parar guarda; servico_parar etcd
+  if [ -n "$HA_SIMULAR" ]; then grupo=root
+  else id acamp-etcd >/dev/null 2>&1 || useradd --system --no-create-home --home-dir "$HA_ETCD_DADOS" --shell /usr/sbin/nologin acamp-etcd; fi
+  install -d -m 750 -o root -g "$grupo" "$HA_ETCD_ETC"
+  install -m 644 "$d/ca.crt" "$HA_ETCD_ETC/ca.crt"
+  install -m 644 "$d/membro.crt" "$HA_ETCD_ETC/membro.crt"
+  install -m 640 -o root -g "$grupo" "$d/membro.key" "$HA_ETCD_ETC/membro.key"
+  sed -e "s#/etc/acamp-etcd/#$HA_ETCD_ETC/#g" -e "s#^data-dir: .*#data-dir: $HA_ETCD_DADOS#" "$d/etcd.yml" > "$HA_ETCD_ETC/etcd.yml"
+  chmod 644 "$HA_ETCD_ETC/etcd.yml"
+  rm -rf "$HA_ETCD_DADOS"
+  install -d -m 700 -o "$([ -n "$HA_SIMULAR" ] && echo root || echo acamp-etcd)" "$HA_ETCD_DADOS"
+  install -m 600 "$d/testemunha.conf" "$TCONF"
+  rm -f "$LEASE_ARQ" "$ESTADO/testemunha-armada" "$ESTADO/votos" "$ESTADO/votos-faltando-desde"
+  servico_iniciar etcd || falha "não consegui ligar o etcd (journalctl -u acamp-etcd)"
+  servico_iniciar guarda || falha "não consegui ligar o guarda (journalctl -u acamp-ha-guarda)"
+}
+cmd_testemunha_preparar() {
+  carregar_conf
+  local ip_este="" ip_outro="" ip_t=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --ip-este) ip_este="${2:-}"; shift 2 ;;
+      --ip-outro) ip_outro="${2:-}"; shift 2 ;;
+      --ip-testemunha) ip_t="${2:-}"; shift 2 ;;
+      *) falha "opção desconhecida: $1" ;;
+    esac
+  done
+  [ -n "$ip_outro" ] || ip_outro="$OUTRO_IP"
+  ip_valido "$ip_este" && ip_valido "$ip_outro" && ip_valido "$ip_t" || falha "use: acamp-ha testemunha preparar --ip-este <IP deste> --ip-testemunha <IP da testemunha>"
+  [ "$ip_este" != "$ip_outro" ] && [ "$ip_este" != "$ip_t" ] && [ "$ip_outro" != "$ip_t" ] || falha "os três IPs precisam ser diferentes."
+  [ "$(papel)" = ativo ] || falha "rode no servidor ativo."
+  instalar_etcd
+  [ -n "$(papel_do_outro)" ] || falha "não alcanço $OUTRO_NOME: configure a alta disponibilidade nos dois antes"
+  local d ne no nt cluster endpoints token m ip nome
+  d=$(mktemp -d)
+  ne=$(nome_membro "$ip_este"); no=$(nome_membro "$ip_outro"); nt=$(nome_membro "$ip_t")
+  cluster="$ne=https://$ip_este:2380,$no=https://$ip_outro:2380,$nt=https://$ip_t:2380"
+  endpoints="https://$ip_este:2379,https://$ip_outro:2379,https://$ip_t:2379"
+  token="acamp-$(openssl rand -hex 8)"
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -keyout "$d/ca.key" -out "$d/ca.crt" -days 3650 -subj "/CN=acamp-etcd-ca" >/dev/null 2>&1 || { rm -rf "$d"; falha "não consegui criar o certificado"; }
+  for m in este outro testemunha; do
+    case "$m" in este) ip=$ip_este; nome=$ne ;; outro) ip=$ip_outro; nome=$no ;; testemunha) ip=$ip_t; nome=$nt ;; esac
+    gerar_certificado "$d" "$nome" "$ip" || { rm -rf "$d"; falha "não consegui criar o certificado de $nome"; }
+    mkdir -p "$d/$m"
+    cp "$d/ca.crt" "$d/$m/ca.crt"; cp "$d/$nome.crt" "$d/$m/membro.crt"; cp "$d/$nome.key" "$d/$m/membro.key"
+    gerar_etcd_yml "$nome" "$ip" "$cluster" "$token" > "$d/$m/etcd.yml"
+    printf 'ETCD_ENDPOINTS="%s"\nMEMBRO_NOME="%s"\nTESTEMUNHA_IP="%s"\n' "$endpoints" "$nome" "$ip_t" > "$d/$m/testemunha.conf"
+  done
+  rm -f "$d/testemunha/testemunha.conf" "$d/ca.key"
+  tar czf "$d/outro.tgz" -C "$d/outro" . && tar czf "$d/testemunha.tgz" -C "$d/testemunha" . || { rm -rf "$d"; falha "não consegui montar os pacotes"; }
+  remoto_enviar "$d/outro.tgz" /acamp/etcd-pacote.tgz || { rm -rf "$d"; falha "não consegui enviar o pacote para $OUTRO_NOME"; }
+  instalar_membro "$d/este"
+  (umask 077; { echo "-----INICIO PACOTE TESTEMUNHA ACAMP-----"; base64 -w 76 "$d/testemunha.tgz"; echo "-----FIM PACOTE TESTEMUNHA ACAMP-----"; } > "$HA_ETC/etcd-pacote-testemunha.txt")
+  rm -rf "$d"
+  cat <<FIM
+✓ $ESTE_NOME pronto. Agora:
+1) Em $OUTRO_NOME:  sudo acamp-ha testemunha entrar
+2) Na testemunha (a terceira máquina), copie o arquivo scripts/ha/testemunha/instalar-testemunha.sh, rode
+   sudo bash instalar-testemunha.sh   e cole o pacote abaixo.
+   O pacote tem a chave da testemunha: não mande por e-mail nem cole em conversa.
+3) Confira em 1 minuto:  sudo acamp-ha testemunha estado
+
+FIM
+  cat "$HA_ETC/etcd-pacote-testemunha.txt"
+}
+cmd_testemunha_entrar() {
+  carregar_conf
+  local p="$ENTRADA/etcd-pacote.tgz" d
+  [ -s "$p" ] || falha "o pacote não chegou de $OUTRO_NOME. Rode lá: acamp-ha testemunha preparar …"
+  instalar_etcd
+  d=$(mktemp -d)
+  tar xzf "$p" -C "$d" --no-same-owner || { rm -rf "$d"; falha "pacote corrompido"; }
+  instalar_membro "$d"
+  rm -rf "$d" "$p"
+  echo "✓ $ESTE_NOME entrou. Falta a testemunha. Confira: acamp-ha testemunha estado"
+}
+cmd_testemunha_desligar() {
+  carregar_conf
+  if testemunha_ligada; then carregar_testemunha; [ "$(papel)" = ativo ] || soltar_chave; fi
+  servico_parar guarda; servico_parar etcd
+  rm -rf "$HA_ETCD_DADOS"
+  rm -f "$TCONF" "$LEASE_ARQ" "$ESTADO/testemunha-armada" "$ESTADO/votos" "$ESTADO/votos-faltando-desde" "$HA_ETC/etcd-pacote-testemunha.txt"
+  echo "✓ testemunha desligada em $ESTE_NOME (a troca volta a ser manual)."
+}
+cmd_testemunha() {
+  local sub="${1:-estado}"; shift || true
+  case "$sub" in
+    preparar) cmd_testemunha_preparar "$@" ;;
+    entrar) cmd_testemunha_entrar ;;
+    estado) cmd_estado ;;
+    pacote) cat "$HA_ETC/etcd-pacote-testemunha.txt" 2>/dev/null || falha "não há pacote guardado neste servidor" ;;
+    desligar) cmd_testemunha_desligar ;;
+    *) falha "use: acamp-ha testemunha preparar|entrar|estado|pacote|desligar" ;;
+  esac
+}
+
+# ---------- configurar ----------
+ip_valido() {
+  [[ "$1" =~ ^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})$ ]] || return 1
+  local o; for o in "${BASH_REMATCH[@]:1}"; do [ "$((10#$o))" -le 255 ] || return 1; done
+}
+# vai entre aspas no ha.conf, que é lido pelo bash: nada de aspas, \, $, ` nem quebra de linha
+nome_valido() { [[ "$1" =~ ^[^\"\\\$\`\'[:cntrl:]]{1,40}$ ]]; }
+chave_valida() { [[ "$1" =~ ^ssh-ed25519\ [A-Za-z0-9+/]{60,80}=*(\ [A-Za-z0-9@._-]{1,80})?$ ]]; }
+
+autorizar() { # chave
+  chave_valida "$1" || falha "chave inválida: cole a linha 'ssh-ed25519 …' do outro servidor"
+  [ -n "$HA_SIMULAR" ] && return 0
+  install -d -m 755 /etc/ssh/acamp-ha
+  printf 'restrict %s\n' "$1" > /etc/ssh/acamp-ha/authorized_keys # só o outro servidor
+  chmod 644 /etc/ssh/acamp-ha/authorized_keys
+}
+preparar_canal() {
+  [ -n "$HA_SIMULAR" ] && return 0
+  if ! command -v sshd >/dev/null; then
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq openssh-server >> "$HA_LOG" 2>&1 || falha "instale o openssh-server"
+  fi
+  id "$HA_SFTP_USUARIO" >/dev/null 2>&1 || useradd --system --no-create-home --home-dir / --shell /usr/sbin/nologin "$HA_SFTP_USUARIO"
+  usermod -p '*' "$HA_SFTP_USUARIO" # sem senha, mas não bloqueado: o SSH recusa conta bloqueada até com chave
+  install -d -m 755 -o root -g root "$(dirname "$HA_CHROOT")" "$HA_CHROOT"
+  install -d -m 750 -o "$HA_SFTP_USUARIO" -g root "$ENTRADA"
+  install -d -m 755 /etc/ssh/acamp-ha; touch /etc/ssh/acamp-ha/authorized_keys
+  cat > /etc/ssh/sshd_config.d/20-acamp-ha.conf <<SSHD
+# acamp-ha: canal entre os dois servidores (só SFTP, só chave, preso em $HA_CHROOT)
+Match User $HA_SFTP_USUARIO
+    AuthorizedKeysFile /etc/ssh/acamp-ha/authorized_keys
+    PasswordAuthentication no
+    KbdInteractiveAuthentication no
+    ChrootDirectory $HA_CHROOT
+    ForceCommand internal-sftp
+    AllowTcpForwarding no
+    AllowAgentForwarding no
+    X11Forwarding no
+    PermitTTY no
+Match all
+SSHD
+  install -d -m 755 /run/sshd
+  sshd -t || { rm -f /etc/ssh/sshd_config.d/20-acamp-ha.conf; falha "a configuração do SSH ficou inválida; o SSH não foi alterado."; }
+  systemctl reload ssh 2>/dev/null || systemctl reload sshd 2>/dev/null || systemctl enable --now ssh 2>/dev/null || true
+}
+cmd_configurar() {
+  local papel_ini="" outro_ip="" este="" outro="" porta=22 chave_outro="" pelo_app=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --pelo-app) pelo_app=1; shift ;;
+      --papel) papel_ini="${2:-}"; shift 2 ;;
+      --outro-ip) outro_ip="${2:-}"; shift 2 ;;
+      --este-nome) este="${2:-}"; shift 2 ;;
+      --outro-nome) outro="${2:-}"; shift 2 ;;
+      --chave-outro) chave_outro="${2:-}"; shift 2 ;;
+      --ssh-porta) porta="${2:-}"; shift 2 ;;
+      *) falha "opção desconhecida: $1 (veja: acamp-ha ajuda)" ;;
+    esac
+  done
+  [ "$papel_ini" = ativo ] || [ "$papel_ini" = reserva ] || falha "Escolha o papel: ativo ou reserva."
+  ip_valido "$outro_ip" || falha "IP do outro servidor inválido (o IP dele na VPN, ex.: 10.0.0.2)."
+  nome_valido "$este" && nome_valido "$outro" || falha "Nomes dos servidores: 1 a 40 caracteres, sem aspas, \\, \$ ou crase."
+  [ "$este" != "$outro" ] || falha "Os dois servidores precisam de nomes diferentes."
+  [[ "$porta" =~ ^[0-9]{1,5}$ ]] && [ "$porta" -ge 1 ] && [ "$porta" -le 65535 ] || falha "Porta SSH inválida."
+  [ -f "$HA_APP/.env" ] || falha "Não achei o sistema instalado (rode o ./instalar.sh antes)."
+  # quem já tem um papel não troca por aqui: virar reserva apagaria o banco do ativo
+  local atual; atual=$(papel)
+  [ "$atual" = sem-papel ] || [ "$atual" = "$papel_ini" ] || falha "Este servidor é $atual. Para trocar use alternar, promover ou rebaixar."
+  [ -z "$chave_outro" ] || chave_valida "$chave_outro" || falha "Chave do outro servidor inválida: copie a linha inteira (ssh-ed25519 …)."
+
+  gerar_chave
+  [ -z "$chave_outro" ] || [ "$chave_outro" != "$(cat "$CHAVE.pub")" ] || falha "Essa é a chave DESTE servidor. Cole a do outro."
+  preparar_canal
+  install -d -m 755 "$HA_ETC" "$ESTADO"
+  (umask 077; cat > "$CONF" <<CONF
+ESTE_NOME="$este"
+OUTRO_NOME="$outro"
+OUTRO_IP="$outro_ip"
+SSH_PORTA="$porta"
+CONF
+  )
+  [ -z "$chave_outro" ] || autorizar "$chave_outro"
+  # shellcheck disable=SC1090
+  . "$CONF"
+  if [ "$papel_ini" = ativo ] && ! [[ "$(env_ler HA_REPL_SENHA)" =~ ^[0-9a-f]{48}$ ]]; then
+    sed -i '/^HA_REPL_SENHA=/d' "$HA_APP/.env"
+    printf '\nHA_REPL_SENHA=%s\n' "$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')" >> "$HA_APP/.env"
+  fi
+  rm -f "$ESTADO/enviado-env"
+  gravar_papel "$papel_ini"
+  if [ -z "$HA_SIMULAR" ]; then
+    systemctl disable cloudflared >/dev/null 2>&1 || true
+    systemctl daemon-reload
+    systemctl enable acamp-ha-boot.service >/dev/null 2>&1
+  fi
+  local subiu=1
+  if [ "$papel_ini" = ativo ]; then iniciar_ativo || subiu=""
+  else servico_parar tunel; servico_parar app; gravar_override; fi
+  [ -n "$HA_SIMULAR" ] || systemctl enable --now acamp-ha-tick.timer >/dev/null 2>&1
+  gravar_estado ""
+  [ -n "$subiu" ] || falha "Configurado, mas o banco não subiu. Veja $HA_LOG; o servidor tenta de novo sozinho."
+  [ -n "$pelo_app" ] && return 0
+  echo
+  echo "✓ $este configurado como $papel_ini."
+  echo "Chave deste servidor (informe no $outro):"
+  echo
+  cat "$CHAVE.pub"
+}
+cmd_desativar() {
+  [ "$(papel)" = reserva ] && falha "Este servidor é a RESERVA. Desative no ativo, ou promova este antes."
+  carregar_conf
+  testemunha_ligada && cmd_testemunha_desligar >/dev/null
+  if [ -z "$HA_SIMULAR" ]; then
+    systemctl disable --now acamp-ha-tick.timer acamp-ha-boot.service >/dev/null 2>&1 || true
+    : > /etc/ssh/acamp-ha/authorized_keys 2>/dev/null || true
+  fi
+  sql "select pg_drop_replication_slot(slot_name) from pg_replication_slots where slot_name = 'acamp_reserva' and not active" >/dev/null
+  rm -f "$HA_ETC/papel" "$HA_CHROOT/papel" "$CONF" "$HA_APP/docker-compose.override.yml"
+  if [ -z "$HA_SIMULAR" ]; then
+    # recria os contêineres sem a porta publicada e com o religamento automático de volta
+    compose up -d >> "$HA_LOG" 2>&1
+    if tunel_do_compose; then compose --profile tunel up -d --no-deps tunel >> "$HA_LOG" 2>&1
+    elif tunel_do_sistema; then systemctl enable --now cloudflared >/dev/null 2>&1; fi
+  fi
+  unset ESTE_NOME OUTRO_NOME OUTRO_IP
+  gravar_estado ""
+  diz "Alta disponibilidade desativada: servidor único de novo. No outro servidor, desligue-o ou rode: acamp-ha rebaixar"
+}
+
+# ---------- pedido da tela ----------
+# A aplicação grava atualizacao/pedido/ha (linhas chave=valor). Ela não é confiável: tudo é validado aqui.
+cmd_pedido() {
+  local arq="$PEDIDO/ha" texto
+  [ -f "$arq" ] && [ ! -L "$arq" ] || { rm -rf "$arq"; return 0; }
+  texto=$(head -c 2000 "$arq" | tr -d '\r'); rm -rf "$arq"
+  local acao="" k v args=()
+  while IFS= read -r linha; do
+    k="${linha%%=*}"; v="${linha#*=}"
+    case "$k" in
+      acao) acao="$v" ;;
+      outro_ip) args+=(--outro-ip "$v") ;;
+      este_nome) args+=(--este-nome "$v") ;;
+      outro_nome) args+=(--outro-nome "$v") ;;
+      chave_outro) args+=(--chave-outro "$v") ;;
+    esac
+  done <<< "$texto"
+  local saida r
+  case "$acao" in
+    configurar) saida=$( cmd_configurar --pelo-app --papel ativo "${args[@]}" 2>&1 ); r=$? ;;
+    alternar) saida=$( cmd_alternar 2>&1 ); r=$? ;;
+    desativar) saida=$( cmd_desativar 2>&1 ); r=$? ;;
+    *) saida="pedido desconhecido"; r=1 ;;
+  esac
+  [ -d "$STATUS" ] || return 0
+  { [ "$r" = 0 ] && echo ok || echo erro; printf '%s\n' "$saida" | sed 's/^✗ //' | tail -n 3; } > "$STATUS/ha-resultado"
+  chmod 644 "$STATUS/ha-resultado"
+}
+
+ajuda() {
+  cat <<'AJUDA'
+acamp-ha — alta disponibilidade do Acamp Cristo (guia: docs/alta-disponibilidade.md)
+
+  configurar --papel ativo|reserva --outro-ip 10.0.0.2 --este-nome "Servidor 1" --outro-nome "Servidor 2"
+             [--chave-outro "ssh-ed25519 …"]
+  autorizar "ssh-ed25519 …"     autoriza a chave do outro servidor
+  estado                        papel dos dois, réplica e votos
+  promover [--forcar]           (na reserva) assume
+  rebaixar                      (no ativo) vira reserva
+  alternar                      (no ativo) passa o sistema para a reserva, sem perder dados
+  voltar                        (na reserva) o mesmo, pedido daqui
+  testemunha preparar --ip-este A --ip-testemunha C | entrar | estado | pacote | desligar
+  desativar                     volta a ser um servidor só
+AJUDA
+}
+
+[ "$(id -u)" = 0 ] || falha "rode como root: sudo acamp-ha $*"
+[ -n "$HA_APP" ] || falha "Não sei onde o sistema está instalado: rode o ./instalar.sh"
+cmd="${1:-ajuda}"; shift || true
+case "$cmd" in
+  estado) cmd_estado ;;
+  promover) cmd_promover "$@" ;;
+  rebaixar) cmd_rebaixar ;;
+  voltar) cmd_voltar ;;
+  alternar) cmd_alternar ;;
+  atualizar-reserva) cmd_atualizar_reserva "$@" ;;
+  tick) cmd_tick ;;
+  boot) cmd_boot ;;
+  guarda) cmd_guarda ;;
+  testemunha) cmd_testemunha "$@" ;;
+  configurar) cmd_configurar "$@" ;;
+  autorizar) carregar_conf; autorizar "${1:-}"; echo "✓ chave autorizada." ;;
+  chave) gerar_chave; cat "$CHAVE.pub" ;;
+  publicar-estado) [ -r "$CONF" ] && . "$CONF"; gerar_chave; [ -s "$STATUS/ha.json" ] && [ "$(papel)" != sem-papel ] || gravar_estado "" ;;
+  pedido) cmd_pedido ;;
+  desativar) cmd_desativar ;;
+  ajuda|-h|--help) ajuda ;;
+  *) echo "comando desconhecido: $cmd" >&2; ajuda; exit 2 ;;
+esac

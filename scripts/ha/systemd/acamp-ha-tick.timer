@@ -1,0 +1,10 @@
+[Unit]
+Description=Acamp Cristo: alta disponibilidade a cada 30 s
+
+[Timer]
+OnBootSec=3min
+OnUnitInactiveSec=30s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

@@ -4,6 +4,7 @@
 #   git pull && ./instalar.sh   atualiza para a versão mais nova
 #   ./instalar.sh --rede        libera o acesso pela rede local, por HTTP (fica gravado no .env)
 #   ./instalar.sh --local       volta a aceitar só a própria máquina
+#   ./instalar.sh --reserva     prepara o SEGUNDO servidor da alta disponibilidade (docs/alta-disponibilidade.md)
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 
@@ -13,7 +14,7 @@ perguntar() { local r; read -rp "$1" r || erro "Sem resposta."; printf '%s' "$r"
 senha_aleatoria() { od -An -N24 -tx1 /dev/urandom | tr -d ' \n'; }
 
 modo="${1:-}"
-case "$modo" in ""|--rede|--local) ;; *) erro "Opção desconhecida: $modo (use --rede ou --local)";; esac
+case "$modo" in ""|--rede|--local|--reserva) ;; *) erro "Opção desconhecida: $modo (use --rede, --local ou --reserva)";; esac
 
 # ---------- Docker ----------
 SUDO=""; [ "$(id -u)" -eq 0 ] || SUDO="sudo"
@@ -48,6 +49,34 @@ definir() { if grep -q "^$1=" .env; then sed -i "s|^$1=.*|$1=$2|" .env; else pri
 # sem HTTPS o navegador só guarda o login se o cookie não for "secure"
 if [ "$modo" = "--rede" ]; then definir APP_BIND 0.0.0.0; definir COOKIE_INSEGURO 1; fi
 if [ "$modo" = "--local" ]; then definir APP_BIND 127.0.0.1; definir COOKIE_INSEGURO 0; fi
+
+# ---------- Alta disponibilidade ----------
+instalar_ha() {
+  command -v systemctl >/dev/null && [ -d /run/systemd/system ] || return 0
+  $SUDO bash scripts/ha/instalar-ha.sh "$(pwd)" || echo "AVISO: não consegui instalar as peças da alta disponibilidade."
+}
+# no servidor reserva o banco é cópia do ativo e o sistema fica parado: aqui só se constrói a versão nova
+papel_ha=$(cat /etc/acamp-ha/papel 2>/dev/null || true)
+if [ "$modo" = "--reserva" ] || [ "$papel_ha" = reserva ]; then
+  [ "$papel_ha" != ativo ] || erro "Este servidor é o ATIVO: não use --reserva aqui."
+  info "Servidor reserva: construindo sem ligar o sistema"
+  mkdir -p atualizacao/pedido atualizacao/status
+  chmod 755 atualizacao atualizacao/status
+  [ "$(stat -c %u atualizacao/pedido)" = 1000 ] || $SUDO chown 1000:1000 atualizacao/pedido
+  dc build
+  dc pull -q db || true
+  if v=$(git -c safe.directory="$(pwd)" rev-parse HEAD 2>/dev/null); then
+    printf '%s\n' "$v" | $SUDO tee atualizacao/status/versao >/dev/null
+    $SUDO chmod 644 atualizacao/status/versao
+  fi
+  instalar_ha
+  if [ "$papel_ha" != reserva ] && command -v acamp-ha >/dev/null; then
+    info "Próximo passo (docs/alta-disponibilidade.md)"
+    echo "Chave deste servidor, para informar no servidor ativo:"
+    $SUDO acamp-ha chave
+  fi
+  exit 0
+fi
 
 # ---------- Backup antes de atualizar ----------
 if [ -n "$volume" ]; then
@@ -159,6 +188,7 @@ UNIT
     $SUDO chmod 644 atualizacao/status/versao
   fi
   echo "Atualização pela tela: Configurações > Atualização (usuário: $(sed -n 's/^ADMIN_PLATAFORMA=//p' .env))."
+  instalar_ha
 else
   echo "Sem systemd: a atualização pela tela fica desligada."
 fi

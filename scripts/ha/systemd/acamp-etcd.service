@@ -1,0 +1,19 @@
+[Unit]
+Description=Acamp Cristo: etcd, um dos 3 votos da alta disponibilidade
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=acamp-etcd
+Group=acamp-etcd
+ExecStart=/usr/local/bin/etcd --config-file /etc/acamp-etcd/etcd.yml
+Restart=always
+RestartSec=10
+LimitNOFILE=65536
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
