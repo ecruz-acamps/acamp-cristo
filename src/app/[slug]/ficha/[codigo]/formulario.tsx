@@ -3,7 +3,7 @@ import { useState, useTransition } from "react";
 import { abrir, enviar, type Aberta } from "./acoes";
 import { PreencherPorCep } from "../../../cep";
 import { nnn, textoDoBotao } from "./comprovante";
-import { CAMISETAS, RESPONSAVEIS, SELFIE_MAX } from "@/lib/ficha-online.mjs";
+import { CAMISETAS, RESPONSAVEIS, SELFIE_MAX, HORARIOS } from "@/lib/ficha-online.mjs";
 
 // reduz a foto no aparelho: lado maior de 800 px em JPEG (também descarta localização e outros metadados)
 async function comprimir(arquivo: File): Promise<Blob> {
@@ -52,6 +52,7 @@ export function FichaPublica({ slug, codigo, termos, valor, pix }: { slug: strin
   const [erros, setErros] = useState<Record<string, string>>({});
   const [selfie, setSelfie] = useState<{ blob: Blob; url: string } | null>(null);
   const [remedio, setRemedio] = useState("");
+  const [alergiaMed, setAlergiaMed] = useState("");
   const [enviada, setEnviada] = useState(false);
   const [ocupado, start] = useTransition();
 
@@ -69,6 +70,8 @@ export function FichaPublica({ slug, codigo, termos, valor, pix }: { slug: strin
         const r = await abrir(slug, codigo, numero, senha);
         if (!r.ficha) return setErro(r.erro!);
         setRemedio(String(r.ficha.dados?.remedio ?? ""));
+        const d = r.ficha.dados;
+        setAlergiaMed(!d || !("alergiaMedicacao" in d) ? "" : d.alergiaMedicacao ? "sim" : "nao");
         setAcesso({ numero, senha, ficha: r.ficha });
       });
     }}>
@@ -84,7 +87,7 @@ export function FichaPublica({ slug, codigo, termos, valor, pix }: { slug: strin
   const resp = (v.responsaveis ?? []) as Record<string, string>[];
   const msg = (k: string) => erros[k] && <span className="erro">{erros[k]}</span>;
   const campo = (k: string, rotulo: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}, valorInicial: unknown = v[k]) => (
-    <label>{rotulo}<input name={k} defaultValue={String(valorInicial ?? "")} maxLength={300} {...extra} />{msg(k)}</label>);
+    <label key={k}>{rotulo}<input name={k} defaultValue={String(valorInicial ?? "")} maxLength={300} {...extra} />{msg(k)}</label>);
   const marca = (k: string, rotulo: string) => (<label className="termo"><input type="checkbox" name={k} value="1" defaultChecked={!!v[k]} /> {rotulo}</label>);
 
   return (
@@ -142,8 +145,13 @@ export function FichaPublica({ slug, codigo, termos, valor, pix }: { slug: strin
 
       <h2>Saúde</h2>
       <label>Toma algum remédio?<select name="remedio" required value={remedio} onChange={(e) => setRemedio(e.target.value)}><option value="">—</option><option value="nao">Não</option><option value="sim">Sim</option></select>{msg("remedio")}</label>
-      {remedio === "sim" && (<label>Quais, quanto e em que horário<textarea name="remedios" rows={3} maxLength={1000} defaultValue={v.remedios ?? ""} />{msg("remedios")}</label>)}
-      {campo("alergia", "Alergia a algum medicamento ou alimento?")}
+      {remedio === "sim" && (<fieldset className="col"><legend>Remédios e quantidade em cada horário</legend>
+        {HORARIOS.map(([k, r]) => campo(`med_${k}`, r, { maxLength: 500, placeholder: k === "jejum" ? "Ex.: Puran 50 mg, 1 comprimido" : undefined }, v.medicacao?.[k]))}
+        {v.remedios && <p><small>Antes você escreveu: {v.remedios}</small></p>}
+        {msg("medicacao")}</fieldset>)}
+      <label>Tem alergia a algum medicamento?<select name="temAlergiaMed" required value={alergiaMed} onChange={(e) => setAlergiaMed(e.target.value)}><option value="">—</option><option value="nao">Não</option><option value="sim">Sim</option></select>{msg("temAlergiaMed")}</label>
+      {alergiaMed === "sim" && campo("alergiaMedicacao", "Qual medicamento?", { required: true, maxLength: 500 })}
+      {campo("alergia", "Alergia a algum alimento ou outra coisa?")}
       {campo("restricao", "Restrição médica?")}
       {campo("vicio", "Algum vício?")}
 

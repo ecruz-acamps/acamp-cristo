@@ -2,6 +2,8 @@ import type { TransactionSql } from "postgres";
 export const CAMISETAS: string[];
 export const RESPONSAVEIS: number;
 export const SELFIE_MAX: number;
+export const HORARIOS: [string, string][];
+export function remediosPorHorario(d: Record<string, any> | null | undefined): [string, string][];
 export const ROTULOS: Record<string, string>;
 export function contraSenha(sorteio: (n: number) => number): string;
 export function normalizarSenha(v: unknown): string;

@@ -2,7 +2,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomInt } from "node:crypto";
 import postgres from "postgres";
-import { validar, criarFaixa, cpfValido } from "../src/lib/ficha-online.mjs";
+import { validar, criarFaixa, cpfValido, remediosPorHorario } from "../src/lib/ficha-online.mjs";
 import { gravar, desistir } from "../src/lib/fichas.mjs";
 
 const dono = postgres(process.env.DATABASE_ADMIN_URL, { max: 1, onnotice: () => {} });
@@ -14,7 +14,7 @@ const como = (conta, fn) => app.begin(async (tx) => {
   return fn(tx);
 });
 const form = (extra = {}) => ({ nome: "Carla Online", nascimento: "2004-01-20", sexo: "feminino", celular: "(48) 99999-1234", endereco: "Rua A",
-  numero_endereco: "1", bairro: "B", cidade: "X", uf: "sc", cpf: "529.982.247-25", camiseta: "M", remedio: "nao", motivo: "quero",
+  numero_endereco: "1", bairro: "B", cidade: "X", uf: "sc", cpf: "529.982.247-25", camiseta: "M", remedio: "nao", temAlergiaMed: "nao", motivo: "quero",
   resp1_nome: "Mãe", resp1_parentesco: "mãe", resp1_telefone: "48999990000", termo0: "1", assinatura: "carla online", ...extra });
 const foto = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
 let cartoes;
@@ -75,4 +75,13 @@ test("desistência libera o número; papel não usa cartão preenchido", async (
   await papel("2", "Papel Dois");
   assert.equal((await dono`select 1 from app.ficha_online where edicao_id = ${ed} and numero = 2`).length, 0);
   assert.equal((await como(resp, async (tx) => tx`select app.ficha_desistir(${await idDe(3)}, 'y') as r`))[0].r, "situacao");
+});
+
+test("remédio por horário e alergia a medicamento são exigidos", () => {
+  const falta = validar(form({ remedio: "sim", temAlergiaMed: "sim" }), 1).erros;
+  assert.ok(falta.medicacao && falta.alergiaMedicacao);
+  const { dados, erros } = validar(form({ remedio: "sim", med_noite: "Losartana 50 mg", temAlergiaMed: "sim", alergiaMedicacao: "Dipirona" }), 1);
+  assert.equal(erros.medicacao, undefined);
+  assert.deepEqual(remediosPorHorario(dados), [["Noite", "Losartana 50 mg"]]);
+  assert.equal(dados.alergiaMedicacao, "Dipirona");
 });

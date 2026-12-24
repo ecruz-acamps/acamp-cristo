@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { exigirAcesso } from "@/lib/auth";
 import { noContexto } from "@/lib/db";
-import { ROTULOS, formatarSenha } from "@/lib/ficha-online.mjs";
+import { ROTULOS, formatarSenha, remediosPorHorario } from "@/lib/ficha-online.mjs";
 import { acao } from "../../acoes";
 import { acaoComprovante } from "../../../comprovantes/acoes";
 import { numeroWhatsapp } from "@/lib/whatsapp-regras.mjs";
@@ -47,7 +47,8 @@ export default async function Ficha({ params, searchParams }: {
     ["Altura / peso", `${d.altura ?? "—"} m / ${d.peso ?? "—"} kg`], ["Camiseta", d.camiseta], ["Rede social", d.redeSocial],
     ["Batizado / 1ª comunhão / crismado", `${sim(d.batizado)} / ${sim(d.comunhao)} / ${sim(d.crismado)}`],
     ["Casou na Igreja / segunda união", `${sim(d.casouIgreja)} / ${sim(d.segundaUniao)}`], ["Movimento ou pastoral", d.pastoral],
-    ["Remédios", d.remedio === "sim" ? d.remedios : "Não toma"], ["Alergia", d.alergia], ["Restrição médica", d.restricao], ["Vício", d.vicio],
+    ...(d.remedio === "sim" ? remediosPorHorario(d).map(([h, t]): [string, unknown] => [`Remédio · ${h}`, t]) : [["Remédios", "Não toma"] as [string, unknown]]),
+    ["Alergia a medicamento", d.alergiaMedicacao ?? ("alergiaMedicacao" in d ? "Não" : "—")], ["Outras alergias", d.alergia], ["Restrição médica", d.restricao], ["Vício", d.vicio],
     ["Parente ou amigo", d.parente], ["Quem convidou", d.quemConvidou], ["Motivo", d.motivo],
     ...d.responsaveis.map((r: Record<string, string>, i: number): [string, string] => [`Responsável ${i + 1}`, `${r.nome} (${r.parentesco}) · ${r.telefone}`]),
     ["Assinatura digital", d.assinatura],

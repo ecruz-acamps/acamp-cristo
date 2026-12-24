@@ -1,3 +1,4 @@
+import { remediosPorHorario } from "./ficha-online.mjs";
 // PDF da ficha online preenchida (A4, com a selfie), trazido do sistema antigo de fichas online.
 import { PDFDocument, PageSizes, StandardFonts, rgb } from "pdf-lib";
 
@@ -114,8 +115,9 @@ export async function gerarPdfFicha(f) {
   linha("Movimento / pastoral", d.pastoral);
   secao("Saúde");
   linha("Toma remédio", d.remedio === "sim" ? "Sim" : "Não");
-  if (d.remedio === "sim") linha("Remédios, quantidade e horário", d.remedios);
-  linha("Alergia", d.alergia);
+  for (const [hora, texto] of remediosPorHorario(d)) linha(`Remédio · ${hora}`, texto);
+  if ("alergiaMedicacao" in d) linha("Alergia a medicamento", d.alergiaMedicacao ?? "Não");
+  linha("Outras alergias", d.alergia);
   linha("Restrição médica", d.restricao);
   linha("Vício", d.vicio);
   secao("Sobre o acampamento");

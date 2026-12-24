@@ -15,6 +15,14 @@ export function cpfValido(c) {
   return digito(9) === Number(c[9]) && digito(10) === Number(c[10]);
 }
 
+export const HORARIOS = [["jejum", "Jejum"], ["manha", "Manhã"], ["meioDia", "Meio-dia"], ["noite", "Noite"]];
+/** Remédios em linhas [rótulo, texto]. Ficha antiga, de um campo só, continua aparecendo. */
+export function remediosPorHorario(d) {
+  if (d?.remedio !== "sim") return [];
+  const linhas = HORARIOS.map(([k, r]) => [r, d.medicacao?.[k]]).filter(([, v]) => v);
+  return linhas.length ? linhas : d.remedios ? [["Remédios", d.remedios]] : [];
+}
+
 const MARCAS = ["batizado", "comunhao", "crismado", "casouIgreja", "segundaUniao"];
 const semAcento = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
@@ -63,8 +71,12 @@ export function validar(e, qtdTermos, hoje = new Date()) {
   for (const k of ["redeSocial", "pastoral", "alergia", "restricao", "vicio", "parente", "quemConvidou"]) d[k] = t(k, 500) || null;
   d.remedio = t("remedio");
   if (!["sim", "nao"].includes(d.remedio)) erros.remedio = "Responda se toma remédio.";
-  d.remedios = t("remedios", 1000) || null;
-  if (d.remedio === "sim" && !d.remedios) erros.remedios = "Escreva os remédios, a quantidade e o horário.";
+  d.medicacao = d.remedio === "sim" ? Object.fromEntries(HORARIOS.map(([k]) => [k, t(`med_${k}`, 500)])) : null;
+  if (d.medicacao && !Object.values(d.medicacao).some(Boolean)) erros.medicacao = "Escreva os remédios e a quantidade em cada horário.";
+  const temAlergia = t("temAlergiaMed");
+  if (!["sim", "nao"].includes(temAlergia)) erros.temAlergiaMed = "Responda se tem alergia a medicamento.";
+  d.alergiaMedicacao = temAlergia === "sim" ? t("alergiaMedicacao", 500) || null : null;
+  if (temAlergia === "sim" && !d.alergiaMedicacao) erros.alergiaMedicacao = "Qual medicamento causa alergia?";
   obrig("motivo", "Conte o que o levou a querer participar.", 2000);
 
   d.responsaveis = [];
