@@ -9,3 +9,5 @@ backups/
 *.sql.gz
 /atualizacao/
 /docker-compose.override.yml
+# sobras de etcd de ensaio
+/default.etcd/
