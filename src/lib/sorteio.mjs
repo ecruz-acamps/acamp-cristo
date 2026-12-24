@@ -1,3 +1,11 @@
+/** Núcleo pequeno: até 8 fichas na edição (dá para pôr uma em cada tribo). É recomendação, não trava. */
+export const NUCLEO_PEQUENO_ATE = 8;
+export function nucleosPequenos(pessoas) {
+  const n = new Map();
+  for (const p of pessoas) if (p.nucleo) n.set(p.nucleo, (n.get(p.nucleo) ?? 0) + 1);
+  return new Map([...n].filter(([, q]) => q <= NUCLEO_PEQUENO_ATE));
+}
+
 // Distribui quem está sem tribo equilibrando sexo, quantidade e idade, sem furar as travas.
 // pessoas: [{ id, sexo, idade, peso, altura, tribo }] · separados: [[idA, idB]] · vetadas: { id: [tribos] }
 export function sortear({ pessoas, tribos, separados = [], vetadas = {} }, rng = Math.random) {
@@ -22,14 +30,19 @@ export function sortear({ pessoas, tribos, separados = [], vetadas = {} }, rng =
   const ordem = [...presos];
   for (let i = 0; porSexo.some((l) => i < l.length); i++) for (const l of porSexo) if (l[i]) ordem.push(l[i]);
 
+  const pequenos = nucleosPequenos(pessoas);
   const alocacoes = {}, pendentes = [];
   for (const p of ordem) {
     const nota = ([, m]) => [m.filter((x) => x.sexo === p.sexo).length, m.length,
       desvio([...m, p])];
-    const [melhor] = [...grupos]
+    const opcoes = [...grupos]
       .filter(([t, m]) => !vetadas[p.id]?.includes(t) && !m.some((x) => pares.get(p.id)?.includes(x.id)))
       .sort((a, b) => { const x = nota(a), y = nota(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; });
-    if (!melhor) { pendentes.push(p.id); continue; }
+    if (!opcoes.length) { pendentes.push(p.id); continue; }
+    // prefere não juntar núcleo pequeno, sem desequilibrar o sexo em mais de uma pessoa
+    const repete = ([, m]) => pequenos.has(p.nucleo) && m.some((x) => x.nucleo === p.nucleo);
+    const mesmos = ([, m]) => m.filter((x) => x.sexo === p.sexo).length;
+    const melhor = repete(opcoes[0]) ? opcoes.find((o) => !repete(o) && mesmos(o) <= mesmos(opcoes[0]) + 1) ?? opcoes[0] : opcoes[0];
     melhor[1].push(p);
     alocacoes[p.id] = melhor[0];
   }

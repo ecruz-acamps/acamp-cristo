@@ -17,7 +17,7 @@ export async function acao(slug: string, edicaoId: string, dados: FormData) {
       let n = 0;
       if (tipo === "sortear") {
         const pessoas = await tx`select f.id::text, f.dados->>'sexo' as sexo, extract(year from age(f.data_nascimento))::int as idade,
-          p.peso::float8 as peso, p.altura::float8 as altura, p.tribo_id as tribo from app.participacao p join app.pre_ficha f on f.id = p.pre_ficha_id where p.edicao_id = ${edicaoId}`;
+          p.peso::float8 as peso, p.altura::float8 as altura, p.tribo_id as tribo, p.nucleo_id::text as nucleo from app.participacao p join app.pre_ficha f on f.id = p.pre_ficha_id where p.edicao_id = ${edicaoId}`;
         const tribos = (await tx`select id from app.tribo where ativa`).map((x) => x.id as string);
         const separados = (await tx`select ficha_a::text as a, ficha_b::text as b from app.separacao
           where edicao_id = ${edicaoId} and ficha_b is not null`).map((x) => [x.a, x.b] as [string, string]);

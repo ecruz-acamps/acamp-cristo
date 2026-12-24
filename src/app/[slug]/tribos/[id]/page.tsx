@@ -4,6 +4,7 @@ import { exigirAcesso } from "@/lib/auth";
 import { noContexto } from "@/lib/db";
 import { pode } from "@/lib/permissoes.mjs";
 import { acao } from "../acoes";
+import { NUCLEO_PEQUENO_ATE, nucleosPequenos } from "@/lib/sorteio.mjs";
 
 export default async function Tribos({ params, searchParams }: {
   params: Promise<{ slug: string; id: string }>; searchParams: Promise<{ erro?: string; sobrou?: string }>;
@@ -18,8 +19,9 @@ export default async function Tribos({ params, searchParams }: {
     return { e,
       tribos: await tx`select id, nome, cor from app.tribo order by nome`,
       pessoas: await tx`select f.id::text, f.nome_completo as nome, p.tribo_id, p.peso::float8 as peso, p.altura::float8 as altura,
-        f.dados->>'sexo' as sexo, extract(year from age(f.data_nascimento))::int as idade from app.participacao p
-        join app.pre_ficha f on f.id = p.pre_ficha_id where p.edicao_id = ${id} order by f.nome_completo`,
+        f.dados->>'sexo' as sexo, extract(year from age(f.data_nascimento))::int as idade,
+        p.nucleo_id::text as nucleo, n.nome as nucleo_nome from app.participacao p
+        join app.pre_ficha f on f.id = p.pre_ficha_id left join app.nucleo n on n.id = p.nucleo_id where p.edicao_id = ${id} order by f.nome_completo`,
       // vazio para quem não tem acesso ao quadrante
       lideres: await tx`select s.id, ps.nome, l.tribo_id from app.servo s join app.setor x on x.id = s.setor_id
         join app.pessoa ps on ps.id = s.pessoa_id left join app.tribo_lider l on l.servo_id = s.id
@@ -38,13 +40,17 @@ export default async function Tribos({ params, searchParams }: {
   });
   const texto = (s: (typeof d.separacoes)[number]) => `${nome(s.a)} e ${s.b ? nome(s.b) : `o(a) líder ${lider(s.servo_id)?.nome ?? "(sem acesso ao quadrante)"}`}`;
   const semTribo = d.pessoas.filter((p) => !p.tribo_id);
+  const pequenos = nucleosPequenos(d.pessoas as never);
+  const colegas = (p: (typeof d.pessoas)[number], tribo: string) => (pequenos.has(p.nucleo)
+    ? d.pessoas.filter((x) => x.tribo_id === tribo && x.nucleo === p.nucleo && x.id !== p.id) : []);
+  const juntos = d.pessoas.filter((p) => p.tribo_id && colegas(p, p.tribo_id).length);
   const media = (v: (number | null)[]) => { const n = v.filter((x): x is number => x != null); return n.length ? n.reduce((a, b) => a + b, 0) / n.length : 0; };
   const sexo = (x: string | null) => x?.trim().charAt(0).toUpperCase() ?? "";
   const Mover = ({ ficha, atual }: { ficha: string; atual: string | null }) => (
     <form action={enviar} className="flex shrink-0 items-center gap-1"><input type="hidden" name="acao" value="mover" /><input type="hidden" name="ficha" value={ficha} />
       <select name="tribo" required defaultValue="" aria-label="Mover para" className="input !w-32 !py-1 text-xs">
         <option value="" disabled>{atual ? "Mover para…" : "Tribo…"}</option>
-        {d.tribos.filter((t) => t.id !== atual).map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+        {d.tribos.filter((t) => t.id !== atual).map((t) => <option key={t.id} value={t.id}>{t.nome}{colegas(d.pessoas.find((p) => p.id === ficha)!, t.id).length ? " (mesmo núcleo pequeno)" : ""}</option>)}
         {atual && <option value="nenhuma">Sem tribo</option>}
       </select>
       <button className="btn-link cursor-pointer text-xs">OK</button></form>);
@@ -60,6 +66,12 @@ export default async function Tribos({ params, searchParams }: {
         {erro && <p>Não foi possível aplicar. Confira se as travas permitem essa tribo.</p>}
         {sobrou && <p>{Number(sobrou)} pessoa(s) ficaram sem tribo porque as travas não deixaram lugar. Ajuste à mão.</p>}
         {furadas.map((s) => <p key={s.id}>⚠ {texto(s)} estão na mesma tribo. Troque um deles.</p>)}
+      </div>
+    )}
+    {juntos.length > 0 && (
+      <div className="mb-6 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+        <p className="font-semibold">Recomendação: {juntos.length} fichas de núcleos pequenos dividem a tribo com alguém do mesmo núcleo</p>
+        <p className="mt-1">Núcleo pequeno é o que tem até {NUCLEO_PEQUENO_ATE} fichas na edição. Não é proibido, mas o recomendado é que fiquem em tribos diferentes. Quem está junto aparece em amarelo.</p>
       </div>
     )}
     {editar && (
@@ -104,8 +116,9 @@ export default async function Tribos({ params, searchParams }: {
                 <button aria-label="Adicionar" className="btn-primary cursor-pointer px-3">+</button></form>)}
             </div>
             <ul className="text-sm">
-              {m.map((p) => (<li key={p.id} className="flex items-center justify-between gap-3 border-t border-line px-4 py-2 first:border-t-0">
-                <span>{p.nome}<span className="ml-2 font-mono text-xs text-ink-soft/60">{sexo(p.sexo)}</span></span>{editar && <Mover ficha={p.id} atual={t.id} />}</li>))}
+              {m.map((p) => (<li key={p.id} className={`flex items-center justify-between gap-3 border-t border-line px-4 py-2 first:border-t-0 ${colegas(p, t.id).length ? "bg-amber-50" : ""}`}>
+                <span>{p.nome}<span className="ml-2 font-mono text-xs text-ink-soft/60">{sexo(p.sexo)}</span>
+                {colegas(p, t.id).length > 0 && <span className="block text-xs text-amber-800">Recomendado separar: mesmo núcleo pequeno ({p.nucleo_nome}) que {colegas(p, t.id).map((x) => x.nome).join(", ")}</span>}</span>{editar && <Mover ficha={p.id} atual={t.id} />}</li>))}
               {!m.length && <li className="px-4 py-2 text-xs text-ink-soft/40">Vazia</li>}
             </ul>
           </div>
