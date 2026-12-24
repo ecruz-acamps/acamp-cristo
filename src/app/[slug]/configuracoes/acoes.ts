@@ -28,6 +28,7 @@ export async function acao(slug: string, dados: FormData) {
           recusas_para_fim = ${inteiro(t("recusas"), 1, 20)}, preferencia_edicoes = ${inteiro(t("preferencia"), 0, 10)},
           casais_exige_campista = ${dados.has("campista")}, casais_exige_senior = ${dados.has("senior")},
           casais_exige_certidao = ${dados.has("certidao")}, conta_obrigatoria = ${dados.has("conta_obrigatoria")},
+          cadastro_equipe = ${dados.has("cadastro_equipe")},
           impressao_titulo = ${t("impressao_titulo").slice(0, 80) || null}, impressao_subtitulo = ${t("impressao_subtitulo").slice(0, 120) || null},
           impressao_direita = ${t("impressao_direita").slice(0, 120) || null} where id = ${a}`).count;
       } else if (tipo === "termos_ficha") {

@@ -1,7 +1,7 @@
 import { exigirAcesso } from "@/lib/auth";
 import { noContexto } from "@/lib/db";
 import { PERMISSOES, podeConceder } from "@/lib/permissoes.mjs";
-import { adicionar } from "./acoes";
+import { adicionar, pedido } from "./acoes";
 import { gerir } from "./gerir";
 import { Aviso, Titulo } from "../../ui";
 
@@ -20,6 +20,8 @@ export default async function Usuarios({ params, searchParams }: {
     perfis: await tx`select id, nome, permissoes from app.perfil order by nome`,
     missoes: await tx`select e.id, e.numero || 'º ' || m.rotulo as nome, e.encerrada_em from app.edicao e join app.modalidade m on m.valor = e.modalidade
       order by (e.encerrada_em is not null), e.ordem nulls first, m.ordem, e.numero desc`,
+    pedidos: await tx`select id, nome, email from app.pedido_acesso where confirmado_em is not null order by criado_em`,
+    aberto: (await tx`select cadastro_equipe from app.acampamento`)[0].cadastro_equipe,
     liberadas: await tx`select pessoa_id, edicao_id from app.pessoa_edicao`,
   }));
   const enviar = gerir.bind(null, slug);
@@ -32,6 +34,16 @@ export default async function Usuarios({ params, searchParams }: {
       <Titulo texto="Usuários" sub="Quem acessa o sistema e o que cada perfil pode fazer." />
       {ok && <Aviso>✓ Salvo.</Aviso>}
       {erro && <Aviso erro>{erro === "gerir" ? "Não foi possível aplicar. Perfil em uso não se apaga; senha só é redefinida para quem existe apenas neste acampamento (mínimo de 10 caracteres)." : "Não foi possível salvar. Confira os dados e o perfil."}</Aviso>}
+      {d.aberto && <p className="text-sm mb-4">Cadastro da equipe aberto em <a className="btn-link" href={`/${slug}/cadastro-equipe`}>/{slug}/cadastro-equipe</a>.</p>}
+      {d.pedidos.length > 0 && (
+        <div className="card p-4 mb-6 space-y-3"><h2 className="font-medium text-[var(--ink)]">Aguardando liberação</h2>
+          {d.pedidos.map((p) => (
+            <form key={p.id} action={pedido.bind(null, slug)} className="flex flex-wrap items-center gap-2 text-sm"><input type="hidden" name="pedido" value={p.id} />
+              <span className="font-medium">{p.nome}</span><span className="text-[var(--ink-soft)]/70">{p.email}</span>
+              <select name="perfil" aria-label={`Perfil de ${p.nome}`} className="input !w-56">{concedo.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}</select>
+              <button name="acao" value="liberar" className="btn-primary px-3 py-1.5">Liberar</button>
+              <button name="acao" value="recusar" className={perigo}>Recusar</button></form>))}
+        </div>)}
       <div className="space-y-2 mb-6">
         {d.usuarios.map((u) => {
           const meus = d.vinculos.filter((v) => v.pessoa_id === u.id).map((v) => d.perfis.find((p) => p.id === v.perfil_id)!);

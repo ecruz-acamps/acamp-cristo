@@ -6,7 +6,7 @@ import { pode } from "@/lib/permissoes.mjs";
 import { Faixa } from "../faixa";
 import { Icon } from "../icones";
 
-const PUBLICAS = ["inscricao", "cerco", "ficha", "servir", "minha-conta"];
+const PUBLICAS = ["inscricao", "cerco", "ficha", "servir", "minha-conta", "cadastro-equipe"];
 const DENTRO: Record<string, string> = { acompanhar: "prefichas" };
 // [rota, rótulo, ícone, precisa de edição, permissões]
 const QUADRANTE = ["quadrante.ver", "quadrante.editar"];
