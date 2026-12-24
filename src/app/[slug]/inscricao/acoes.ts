@@ -41,9 +41,19 @@ export async function enviar(slug: string, anterior: Estado, dados: FormData): P
 
     // trava por pessoa: dois envios simultâneos não duplicam
     await tx`select pg_advisory_xact_lock(hashtext(${camp.id + valores.nome_completo.toLowerCase() + valores.data_nascimento}))`;
-    const [ja] = await tx`select 1 from app.pre_ficha where lower(nome_completo) = lower(${valores.nome_completo})
-      and data_nascimento = ${valores.data_nascimento} and status in ('aguardando','em_contato')`;
-    if (ja) return volta({ aviso: "Já existe uma pré-ficha na fila com este nome e data de nascimento. Fale com a coordenação." });
+    // mesma pessoa (nome e nascimento, ou CPF) já na fila, confirmada ou retirada pela coordenação
+    const cpf = valores.cpf.replace(/\D/g, "");
+    const [ja] = await tx`select id, status from app.pre_ficha where status in ('aguardando','em_contato','confirmado','retirado')
+      and ((lower(nome_completo) = lower(${valores.nome_completo}) and data_nascimento = ${valores.data_nascimento})
+        or (${cpf} <> '' and regexp_replace(coalesce(dados->>'cpf', ''), '[^0-9]', '', 'g') = ${cpf})) order by id limit 1`;
+    if (ja) {
+      await tx`insert into app.pre_ficha_historico (acampamento_id, pre_ficha_id, tipo, texto) values (${camp.id}, ${ja.id}, 'observacao',
+        ${`Nova pré-ficha enviada para a mesma pessoa e descartada como duplicada. Telefone informado: ${valores.telefone}; e-mail: ${valores.email}.`})`;
+      if (conta) return volta({ aviso: ja.status === "retirado"
+        ? "Sua pré-ficha foi retirada da fila pela coordenação do acampamento. Se achar que foi um engano, fale com a coordenação."
+        : "Você já tem uma pré-ficha na fila." });
+      return { vez: anterior.vez + 1, ok: true }; // sem conta, não revela quem está na fila
+    }
 
     let certidao: { tipo: string; conteudo: Buffer } | null = null;
     const casal = modalidades.find((m) => m.valor === valores.modalidade)?.regra === "casais";

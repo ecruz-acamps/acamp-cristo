@@ -10,10 +10,14 @@ export async function agir(tx, { acampamentoId, id, acao, status, texto }) {
 
   if (acao === "status") {
     // retirada exige fluxo próprio (justificativa); não entra nem sai pelo seletor
-    if (!(status in STATUS) || status === f.status || status === "retirado" || f.status === "retirado") return false;
+    if (!(status in STATUS) || status === f.status || status === "retirado") return false;
     const zera = status === "confirmado" || status === "participou";
     await tx`update app.pre_ficha set status = ${status}, recusas_seguidas = ${zera ? 0 : f.recusas_seguidas} where id = ${id}`;
     await anotar("status", `${STATUS[f.status]} → ${STATUS[status]}${texto ? ": " + texto : ""}`);
+  } else if (acao === "retirar") {
+    if (texto.length < 10 || f.status === "retirado" || f.status === "participou") return false;
+    await tx`update app.pre_ficha set status = 'retirado' where id = ${id}`;
+    await anotar("retirada", texto);
   } else if (acao === "observacao") {
     if (!texto) return false;
     await anotar("observacao", texto);

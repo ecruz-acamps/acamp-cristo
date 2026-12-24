@@ -40,12 +40,14 @@ export default async function Ficha({ params, searchParams }: {
         <Link href={`/${slug}/prefichas/${id}/imprimir`} className="qd-btn qd-btn-ghost text-sm">Imprimir</Link>
         <Link href={`/${slug}/prefichas`} className="qd-btn qd-btn-ghost text-sm">← Fila</Link>
       </Titulo>
-      {erro && <Aviso erro>{erro === "foto" ? "Não foi possível salvar a foto. Escolha outra imagem." : erro === "casal" ? "Não foi possível aplicar. Atualize a página e confira os dados." : "Não aplicado. Recusa e fim da fila exigem comentário e a pessoa na fila."}</Aviso>}
+      {erro && <Aviso erro>{erro === "foto" ? "Não foi possível salvar a foto. Escolha outra imagem." : erro === "casal" ? "Não foi possível aplicar. Atualize a página e confira os dados." : "Não aplicado. Recusa e fim da fila exigem comentário e a pessoa na fila; para retirar, escreva a justificativa (pelo menos 10 letras)."}</Aviso>}
+      {f.status === "retirado" && <Aviso erro>Retirada da fila. A justificativa está no histórico. Para voltar à fila, mude o status para Aguardando.</Aviso>}
       {podeAgirNaFila(permissoes) && (
         <div className="card p-4 mb-6">
           <form className="flex flex-wrap gap-2 text-sm" action={acao.bind(null, slug, id)}>
             <select name="acao" aria-label="O que fazer" className="input w-56"><option value="observacao">Anotar observação</option><option value="status">Mudar status</option>
-              <option value="recusa">Registrar recusa do chamado</option><option value="fim_da_fila">Mover para o fim da fila</option></select>
+              <option value="recusa">Registrar recusa do chamado</option><option value="fim_da_fila">Mover para o fim da fila</option>
+              {!["retirado", "participou"].includes(f.status) && <option value="retirar">Retirar da fila (com justificativa)</option>}</select>
             <select name="status" aria-label="Status" defaultValue={f.status} className="input w-44">{Object.entries(STATUS).filter(([v]) => v !== "retirado" || f.status === v).map(([v, r]) => <option key={v} value={v}>{r}</option>)}</select>
             <input name="texto" placeholder="Comentário ou motivo" maxLength={1000} className="input flex-1 min-w-48" />
             <button className="btn-primary px-4 py-2">Aplicar</button>

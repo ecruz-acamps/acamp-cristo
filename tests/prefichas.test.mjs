@@ -57,3 +57,12 @@ test("idade e menor de idade", () => {
   const { erros } = validar({ data_nascimento: `${new Date().getFullYear() - 15}-01-01` }, [], 1);
   assert.ok(erros.responsavel_nome && erros.aceite_0);
 });
+
+test("retirar da fila exige justificativa; só volta mudando o status", async () => {
+  assert.equal(await acao(A, um.id, "retirar", "curto"), false);
+  assert.equal(await acao(A, um.id, "retirar", "Já fez o Juvenil em Curitiba"), true);
+  assert.equal(await acao(A, um.id, "retirar", "Já fez o Juvenil em Curitiba"), false);
+  const [f] = await como(A, (tx) => tx`select status from app.pre_ficha where id = ${um.id}`);
+  assert.equal(f.status, "retirado");
+  assert.equal(await como(A, (tx) => agir(tx, { acampamentoId: A, id: um.id, acao: "status", status: "aguardando", texto: "" })), true);
+});
