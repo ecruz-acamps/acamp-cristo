@@ -88,6 +88,17 @@ export async function duasEtapas(passo: "preparar" | "ativar" | "desativar", sen
   return { reservas };
 }
 
+/** Para mudanças sensíveis: pede de novo a senha (e o código, se usar duas etapas) de quem está logado. */
+export async function confirmarIdentidade(senha: string, digitado: string) {
+  const s = await sessao();
+  if (s.trocar) return false;
+  const [c] = await db()`select * from app.login_buscar(${s.email})`;
+  if (c.bloqueado) return false;
+  if ((await conferirSenha(senha, c.senha_hash)) && (await segundaEtapa(s.email, digitado))) return true;
+  await db()`select app.login_falhou(${s.email})`;
+  return false;
+}
+
 export async function sair() {
   const jar = await cookies();
   const t = jar.get(COOKIE)?.value;

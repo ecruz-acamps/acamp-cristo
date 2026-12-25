@@ -49,7 +49,7 @@ export async function acaoPix(slug: string, dados: FormData) {
   if (tipo === "ligar_comprovantes") {
     const base = urlPublica();
     if (!pronta(c)) volta("Configure o WhatsApp primeiro.", true);
-    if (!base?.startsWith("https://")) volta("Preencha URL_PUBLICA (https) no .env do servidor: a Orkesio precisa alcançar o sistema.", true);
+    if (!base?.startsWith("https://")) volta("Falta o endereço público (https) do sistema, no painel da plataforma: a Orkesio precisa alcançá-lo.", true);
     const s = await chamar(c!, "GET", "/inbox/status");
     if (!s.ok) volta(s.erro, true);
     const numero = String((s as { corpo: any }).corpo?.phone ?? "").replace(/\D/g, "");

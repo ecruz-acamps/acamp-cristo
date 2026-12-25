@@ -143,7 +143,7 @@ neocampistas, logins, geladeira, evangelização, fotos nem inscrições de serv
 
 ## Cadastro da equipe
 
-Desligado por padrão. Ligue em Configurações → Geral; a pessoa pede acesso em `/<acampamento>/cadastro-equipe`, confirma o e-mail e um administrador libera em Usuários, escolhendo o perfil. Depende do SMTP e de `URL_PUBLICA`.
+Desligado por padrão. Ligue em Configurações → Geral; a pessoa pede acesso em `/<acampamento>/cadastro-equipe`, confirma o e-mail e um administrador libera em Usuários, escolhendo o perfil. Depende do SMTP e do endereço público.
 
 ## Avisos no celular e app instalável
 
@@ -169,7 +169,7 @@ Cada pessoa liga em **Minha senha** (`/conta`), com um aplicativo autenticador, 
 
 ## Link de acompanhamento
 
-Com o WhatsApp ativo e `URL_PUBLICA` preenchida, quem envia a pré-ficha recebe o link de acompanhamento (no máximo 2 mensagens por hora para o mesmo número). O texto é editável em Configurações → Pix e WhatsApp.
+Com o WhatsApp ativo e o endereço público informado, quem envia a pré-ficha recebe o link de acompanhamento (no máximo 2 mensagens por hora para o mesmo número). O texto é editável em Configurações → Pix e WhatsApp.
 
 ## Conta do participante
 
@@ -226,7 +226,7 @@ entram na sugestão automática. Equipe ou casa movida à mão é mantida nas pr
 
 ## Senha esquecida e auditoria
 
-- **Esqueci minha senha:** preencha `URL_PUBLICA` e as variáveis `SMTP_*` no `.env` (veja `.env.example`) e rode `./instalar.sh`. No Gmail use uma senha de app. Sem isso a tela orienta a falar com o administrador.
+- **Esqueci minha senha:** o administrador da plataforma informa o endereço público e o SMTP em **Administrar acampamentos > Login Google e Microsoft, endereço e e-mail**. No Gmail use uma senha de app. Sem isso a tela orienta a falar com o administrador.
 - **Auditoria:** menu Auditoria, só para o administrador geral.
 
 ## Fotos e ficha impressa
@@ -240,7 +240,7 @@ Tudo em **Configurações → Pix e WhatsApp**, por acampamento.
 
 - **Pix:** cole o "copia e cola" do banco. Depois de enviar a ficha online, a pessoa vê o QR Code e o código.
 - **WhatsApp:** usa a conta da Orkesio (`suaconta.orkesio.dev`), com token e ID da inbox. Avisa a pessoa quando a ficha é aprovada ou devolvida e o núcleo quando é preenchida ou corrigida. As mensagens podem ser editadas.
-- **Comprovantes:** exige `URL_PUBLICA` com HTTPS no `.env`. Com o recebimento ligado, a foto ou o PDF enviado ao WhatsApp entra na ficha; o que não for identificado fica em **Comprovantes**, para ligar à mão. A conferência do pagamento continua sendo manual.
+- **Comprovantes:** exige o endereço público com HTTPS (informado no painel da plataforma). Com o recebimento ligado, a foto ou o PDF enviado ao WhatsApp entra na ficha; o que não for identificado fica em **Comprovantes**, para ligar à mão. A conferência do pagamento continua sendo manual.
 - O token e o segredo do webhook ficam no banco: proteja o acesso ao servidor e às cópias dele.
 
 ## Vários acampamentos

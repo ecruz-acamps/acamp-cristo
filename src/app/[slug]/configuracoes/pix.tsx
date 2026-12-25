@@ -35,7 +35,7 @@ export function PixWhatsapp({ slug, c, aviso, falha }: { slug: string; c: Integr
       </form>
       <div className="card p-4 space-y-3">
         <h2 className={titulo}>Conexão e comprovantes</h2>
-        <p className={nota}>Ligado, a pessoa manda a foto ou o PDF do comprovante para o WhatsApp do acampamento e ele entra na ficha. Precisa de endereço público com HTTPS{urlPublica() ? "" : " (URL_PUBLICA ainda vazio no servidor)"}.</p>
+        <p className={nota}>Ligado, a pessoa manda a foto ou o PDF do comprovante para o WhatsApp do acampamento e ele entra na ficha. Precisa de endereço público com HTTPS{urlPublica() ? "" : " (o endereço ainda não foi informado no painel da plataforma)"}.</p>
         <p className="text-sm">Comprovantes: <strong>{c?.wa_segredo ? `ligados, pelo número ${c.wa_numero}` : "desligados"}</strong></p>
         <div className="flex flex-wrap gap-3">
           <form action={acao}>{tipo("testar")}<button className="qd-btn qd-btn-ghost text-sm">Testar conexão</button></form>

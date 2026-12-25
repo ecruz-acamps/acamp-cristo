@@ -1,4 +1,4 @@
-// Envio de e-mail por SMTP. Sem SMTP_HOST e URL_PUBLICA no ambiente, o recurso fica desligado.
+// Envio de e-mail por SMTP. Sem servidor de envio e endereço público configurados, o recurso fica desligado.
 import nodemailer from "nodemailer";
 
 /** O endereço dos links vem da configuração, nunca do cabeçalho do pedido (que o visitante controla). */
