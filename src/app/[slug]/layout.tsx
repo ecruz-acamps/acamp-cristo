@@ -5,7 +5,7 @@ import { adminDoServidor, situacao } from "@/lib/atualizacao";
 import { Moldura } from "./menu";
 import { db } from "@/lib/db";
 import { pode } from "@/lib/permissoes.mjs";
-import { Piozinho } from "./piozinho/botao";
+import { Canto } from "./piozinho/botao";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   return { manifest: `/${(await params).slug}/app.webmanifest` };
@@ -27,5 +27,5 @@ export default async function Layout({ children, params }: { children: React.Rea
     ? `:root{--ink:${m.cor_principal};--brass:${m.cor_destaque};--brass-bright:color-mix(in srgb, ${m.cor_destaque} 82%, white)}` : "";
   const logo = m?.logo_versao ? `/${slug}/marca/logo?v=${m.logo_versao}` : null;
   return <>{cores && <style>{cores}</style>}<Moldura slug={slug} camp={camp} logo={logo} sairAction={sairAction}>{children}</Moldura>
-    {a && process.env.GEMINI_API_KEY && pode(a.permissoes, "assistente.usar") && <Piozinho slug={slug} />}</>;
+    {a && <Canto slug={slug} assistente={!!process.env.GEMINI_API_KEY && pode(a.permissoes, "assistente.usar")} />}</>;
 }

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 240" role="img" aria-label="São Piozinho">
+  <ellipse cx="100" cy="228" rx="66" ry="8" fill="#1b2a41" opacity=".14"/>
+  <ellipse cx="100" cy="20" rx="40" ry="10" fill="none" stroke="#e8c51e" stroke-width="7"/>
+  <!-- hábito capuchinho -->
+  <path d="M62 132 Q100 118 138 132 L160 218 Q100 232 40 218 Z" fill="#6e4628"/>
+  <path d="M68 208 L66 224 M132 208 L134 224" stroke="#5a371f" stroke-width="3" fill="none"/>
+  <ellipse cx="78" cy="225" rx="14" ry="7" fill="#3f2a1c"/><ellipse cx="122" cy="225" rx="14" ry="7" fill="#3f2a1c"/>
+  <!-- capuz caído nos ombros -->
+  <path d="M46 138 Q50 112 100 120 Q150 112 154 138 Q130 172 100 176 Q70 172 46 138 Z" fill="#5a371f"/>
+  <!-- cordão com três nós -->
+  <path d="M58 188 Q100 198 142 188" fill="none" stroke="#f3ead8" stroke-width="7" stroke-linecap="round"/>
+  <path d="M122 193 Q126 208 122 224" fill="none" stroke="#f3ead8" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="123" cy="203" r="4.5" fill="#f3ead8"/><circle cx="124" cy="213" r="4.5" fill="#f3ead8"/><circle cx="122" cy="223" r="4.5" fill="#f3ead8"/>
+  <!-- cabeça -->
+  <circle cx="54" cy="90" r="10" fill="#efc09a"/><circle cx="146" cy="90" r="10" fill="#efc09a"/>
+  <ellipse cx="100" cy="82" rx="47" ry="50" fill="#f4c9a3"/>
+  <path d="M53 88 C48 52 66 32 100 31 C134 32 152 52 147 88 C142 66 132 54 118 52 C108 60 90 60 80 52 C68 56 58 68 53 88 Z" fill="#b9b6b0"/>
+  <!-- barba -->
+  <path d="M56 92 C54 138 76 160 100 160 C124 160 146 138 144 92 C136 116 120 104 100 106 C80 104 64 116 56 92 Z" fill="#cfccc5" stroke="#b3afa6" stroke-width="2"/>
+  <path d="M80 106 Q90 97 100 105 Q110 97 120 106 Q110 116 100 110 Q90 116 80 106 Z" fill="#e4e1da" stroke="#b3afa6" stroke-width="1.5"/>
+  <path d="M90 119 Q100 129 110 119" fill="none" stroke="#8a4a3a" stroke-width="3.5" stroke-linecap="round"/>
+  <!-- rosto -->
+  <circle cx="82" cy="84" r="6" fill="#2b2320"/><circle cx="118" cy="84" r="6" fill="#2b2320"/>
+  <circle cx="84" cy="82" r="2" fill="#fff"/><circle cx="120" cy="82" r="2" fill="#fff"/>
+  <path d="M72 72 Q82 65 92 72 M108 72 Q118 65 128 72" fill="none" stroke="#8f8b83" stroke-width="4.5" stroke-linecap="round"/>
+  <ellipse cx="100" cy="95" rx="6" ry="5" fill="#e3a882"/>
+  <circle cx="68" cy="97" r="7" fill="#ee8f7c" opacity=".5"/><circle cx="132" cy="97" r="7" fill="#ee8f7c" opacity=".5"/>
+  <!-- braço acenando, com a meia-luva -->
+  <path d="M136 140 Q166 146 172 118 L156 108 Q150 128 126 134 Z" fill="#75492a"/>
+  <circle cx="167" cy="103" r="12" fill="#f4c9a3"/>
+  <path d="M155 104 Q167 98 179 108 L174 117 Q164 120 156 113 Z" fill="#4a2e1b"/>
+  <path d="M161 93 V101 M168 91 V101 M175 95 V104" stroke="#f4c9a3" stroke-width="5" stroke-linecap="round"/>
+  <!-- braço com o terço -->
+  <path d="M64 140 Q36 156 48 184 L76 184 Q70 168 84 156 Z" fill="#75492a"/>
+  <path d="M60 186 Q48 204 62 212 Q76 204 66 186" fill="none" stroke="#2b2320" stroke-width="4" stroke-dasharray="1 7" stroke-linecap="round"/>
+  <path d="M62 211 V227 M56 217 H68" stroke="#2b2320" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="64" cy="180" r="10" fill="#f4c9a3"/>
+  <path d="M54 180 Q64 174 75 180 L72 189 Q64 193 56 188 Z" fill="#4a2e1b"/>
+</svg>

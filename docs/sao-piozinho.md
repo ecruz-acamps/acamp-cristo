@@ -1,6 +1,6 @@
 # São Piozinho (assistente)
 
-Botão no canto da tela que responde perguntas sobre os dados do acampamento.
+Mascote no canto da tela. Ao clicar, quem tem permissão faz perguntas sobre os dados do acampamento.
 
 ## Ligar
 
