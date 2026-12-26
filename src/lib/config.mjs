@@ -3,8 +3,8 @@ import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:cr
 
 export const CHAVES = ["URL_PUBLICA", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_DOMINIO", "ENTRA_TENANT_ID",
   "ENTRA_CLIENT_ID", "ENTRA_CLIENT_SECRET", "SSO_OBRIGATORIO_ADMIN", "CONTA_EMERGENCIA", "SMTP_HOST", "SMTP_PORT",
-  "SMTP_USER", "SMTP_SENHA", "SMTP_DE"];
-export const SEGREDOS = ["GOOGLE_CLIENT_SECRET", "ENTRA_CLIENT_SECRET", "SMTP_SENHA"];
+  "SMTP_USER", "SMTP_SENHA", "SMTP_DE", "GEMINI_API_KEY", "GEMINI_MODELO"];
+export const SEGREDOS = ["GOOGLE_CLIENT_SECRET", "ENTRA_CLIENT_SECRET", "SMTP_SENHA", "GEMINI_API_KEY"];
 
 // derivada da senha do banco, que só existe no .env: um backup do banco, sozinho, não revela os segredos
 const chave = (env) => Buffer.from(hkdfSync("sha256", new URL(env.DATABASE_URL).password || "sem-senha", "acamp-cristo", "config", 32));

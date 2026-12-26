@@ -53,7 +53,7 @@ export default async function Plataforma({ searchParams }: { searchParams: Promi
   return (
     <main data-tela className="mx-auto max-w-3xl p-4 md:p-6">
       <p className="mb-3 flex flex-wrap gap-x-5"><Link href="/" className="btn-link text-sm">Voltar aos meus acampamentos</Link>
-        <Link href="/plataforma/acesso" className="btn-link text-sm">Login Google e Microsoft, endereço e e-mail</Link></p>
+        <Link href="/plataforma/acesso" className="btn-link text-sm">Login, endereço, e-mail e São Piozinho</Link></p>
       <Titulo texto="Acampamentos" sub="Cada acampamento tem dados, usuários e configurações separados." />
       {ok && <Aviso>{ok === "criado" ? "✓ Acampamento criado." : "✓ Salvo."}</Aviso>}
       {erro && ERROS[erro] && <Aviso erro>{ERROS[erro]}</Aviso>}

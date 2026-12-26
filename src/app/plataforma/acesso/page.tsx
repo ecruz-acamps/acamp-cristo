@@ -4,6 +4,7 @@ import { confirmarIdentidade, exigirConta, souPlataforma } from "@/lib/auth";
 import { db, noContexto } from "@/lib/db";
 import { CHAVES, SEGREDOS, carregarConfig, cifrar, doEnv } from "@/lib/config.mjs";
 import { enderecoRetorno, provedores } from "@/lib/sso.mjs";
+import { MODELO_PADRAO } from "@/lib/piozinho.mjs";
 import { Aviso, Titulo } from "../../ui";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +14,7 @@ const ERROS: Record<string, string> = {
   endereco: "O endereço do sistema precisa ser como https://acamp.suaentidade.org (sem caminho no fim).",
   locatario: "O ID do diretório (Entra) é um código no formato 00000000-0000-0000-0000-000000000000.",
   dominio: "O domínio do Google é só o domínio, como suaentidade.org.",
+  modelo: "O nome do modelo tem só letras minúsculas, números, ponto e hífen.",
   porta: "A porta de e-mail é um número, normalmente 587 ou 465.",
   emergencia: "A conta de emergência precisa ser o e-mail de um administrador já cadastrado.",
   provedor: "Para obrigar os administradores, configure o Google ou a Microsoft e um endereço https.",
@@ -54,6 +56,7 @@ async function salvar(dados: FormData) {
   if (depois.URL_PUBLICA && !/^https?:\/\/[^\s/?#]+$/.test(depois.URL_PUBLICA)) volta("endereco");
   if (depois.ENTRA_TENANT_ID && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(depois.ENTRA_TENANT_ID)) volta("locatario");
   if (depois.GOOGLE_DOMINIO && !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(depois.GOOGLE_DOMINIO)) volta("dominio");
+  if (depois.GEMINI_MODELO && !/^[a-z0-9.-]{1,60}$/.test(depois.GEMINI_MODELO)) volta("modelo");
   if (depois.SMTP_PORT && !(Number(depois.SMTP_PORT) > 0 && Number(depois.SMTP_PORT) < 65536)) volta("porta");
   if (depois.SSO_OBRIGATORIO_ADMIN === "1") {
     const [c] = await db()`select * from app.login_buscar(${depois.CONTA_EMERGENCIA || ""})`;
@@ -94,7 +97,7 @@ export default async function Acesso({ searchParams }: { searchParams: Promise<{
   return (
     <main data-tela className="mx-auto max-w-2xl p-4 md:p-6">
       <p className="mb-3"><Link href="/plataforma" className="btn-link text-sm">Voltar aos acampamentos</Link></p>
-      <Titulo texto="Acesso e e-mail" sub="Vale para todos os acampamentos. Muda na hora, sem reiniciar." />
+      <Titulo texto="Acesso, e-mail e assistente" sub="Vale para todos os acampamentos. Muda na hora, sem reiniciar." />
       {ok && <Aviso>✓ Salvo.</Aviso>}
       {erro && ERROS[erro] && <Aviso erro>{ERROS[erro]}</Aviso>}
       <form action={salvar} className="space-y-4">
@@ -133,6 +136,13 @@ export default async function Acesso({ searchParams }: { searchParams: Promise<{
             {segredo("SMTP_SENHA", "Senha")}
           </div>
           {campo("SMTP_DE", "Remetente (opcional)")}
+        </section>
+        <section className="card p-4 space-y-3">
+          <h2 className="font-medium text-[var(--ink)]">Assistente São Piozinho (Gemini)</h2>
+          {segredo("GEMINI_API_KEY", "Chave da API (Google AI Studio)")}
+          {campo("GEMINI_MODELO", "Modelo (vazio usa o padrão)", { placeholder: MODELO_PADRAO })}
+          <p className={nota}>No plano gratuito, o Google pode usar e revisar o que é enviado. Só vai a pergunta, com os nomes trocados;
+            os dados do banco não saem do sistema. Depois, dê a permissão “Perguntar ao São Piozinho” nos perfis (só maiores de 18).</p>
         </section>
         <section className="card p-4 space-y-3">
           <h2 className="font-medium text-[var(--ink)]">Confirme que é você</h2>

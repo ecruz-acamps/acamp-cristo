@@ -14,4 +14,5 @@ export const PERMISSOES = [
   ["quadrante.ver", "Ver o quadrante e as pessoas"], ["quadrante.editar", "Editar o quadrante e as pessoas"],
   ["quadrante.setor", "Coordenador: só o próprio setor"],
   ["usuarios.gerenciar", "Gerenciar usuários e perfis"], ["configuracao.gerenciar", "Alterar configurações"],
+  ["assistente.usar", "Perguntar ao São Piozinho (só maiores de 18)"],
 ];

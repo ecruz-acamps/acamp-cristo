@@ -189,6 +189,10 @@ No detalhe da ficha online, **PDF da ficha** gera o A4 com selfie, respostas, re
 
 Opcional, inclusive obrigando os administradores: veja `docs/login-externo.md`.
 
+## São Piozinho
+
+Assistente com o Gemini que responde sobre a fila, pessoas e acampamentos sem enviar o banco para fora: veja `docs/sao-piozinho.md`.
+
 ## Testes
 
 Use um banco descartável já migrado e rode `npm test` com `DATABASE_ADMIN_URL` e `DATABASE_URL`.
